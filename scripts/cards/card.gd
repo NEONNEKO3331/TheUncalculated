@@ -52,13 +52,24 @@ func _gui_input(event: InputEvent) -> void:
 
 
 func _get_drag_data(_at_position: Vector2) -> Variant:
-	if card_data == null:
+	if card_data == null or not get_parent() is CardHand:
 		return null
 
 	var preview := duplicate() as Control
 	preview.modulate = Color(1, 1, 1, 0.8)
 	set_drag_preview(preview)
 	return self
+
+
+func _can_drop_data(_at_position: Vector2, data: Variant) -> bool:
+	return data is GameCard and data != self and data.get_parent() == get_parent()
+
+
+func _drop_data(at_position: Vector2, data: Variant) -> void:
+	var hand := get_parent() as CardHand
+	var card := data as GameCard
+	if hand != null and card != null:
+		hand.reorder_card_at_position(card, get_global_transform() * at_position)
 
 
 func _on_mouse_entered() -> void:
@@ -84,8 +95,14 @@ func _update_card_style() -> void:
 		style.bg_color = Color("#292044")
 		style.border_color = Color("#7965A5")
 
-	style.set_border_width_all(3 if is_selected else 2)
+	if is_hovered:
+		style.border_color = Color("#FFF0A8") if is_selected else Color("#B9A2FF")
+
+	style.set_border_width_all(4 if is_selected or is_hovered else 2)
 	style.set_corner_radius_all(10)
+	style.shadow_color = Color(0, 0, 0, 0.5)
+	style.shadow_size = 12 if is_hovered else 5
+	style.shadow_offset = Vector2(0, 7 if is_hovered else 3)
 	add_theme_stylebox_override("panel", style)
 
 	scale = Vector2(1.06, 1.06) if is_hovered else Vector2.ONE
