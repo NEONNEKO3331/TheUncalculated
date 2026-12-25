@@ -2,11 +2,14 @@ extends Node
 
 const BattleScene = preload("res://scenes/battle/battle_scene.tscn")
 const CharacterDataScript = preload("res://scripts/characters/character_data.gd")
+const CardDataScript = preload("res://scripts/cards/card_data.gd")
 const TurnManagerScript = preload("res://scripts/combat/turn_manager.gd")
 const ExpressionEvaluatorScript = preload("res://scripts/combat/expression_evaluator.gd")
 const STARTING_CHARACTER = preload("res://resources/characters/cthugha_girl.tres")
+const CTHULHU_CHARACTER = preload("res://resources/characters/cthulhu_girl.tres")
 const NUMBER_CARD = preload("res://resources/cards/number_1.tres")
 const OPERATOR_CARD = preload("res://resources/cards/operator_add.tres")
+const DOUBLE_RESULT_CARD = preload("res://resources/cards/special_double_result.tres")
 
 var failure_count: int = 0
 
@@ -124,16 +127,24 @@ func _test_battle_victory() -> void:
 	(expression_cards[0] as GameCard).set_card_data(NUMBER_CARD)
 	(expression_cards[1] as GameCard).set_card_data(OPERATOR_CARD)
 	(expression_cards[2] as GameCard).set_card_data(NUMBER_CARD)
-	battle.set("enemy_hp", 1)
+	(expression_cards[3] as GameCard).set_card_data(DOUBLE_RESULT_CARD)
+	battle.set("enemy_hp", 3)
 	game_state.set("energy", 3)
-	for index in range(3):
+	for index in range(4):
 		var card := expression_cards[index] as GameCard
 		card.is_selected = true
 		battle.call("_on_card_clicked", card)
 	battle.call("_on_play_expression_pressed")
 
 	_assert(bool(battle.get("battle_finished")), "Defeating the enemy should end the battle.")
-	_assert(int(battle.get("enemy_hp")) == 0, "Victory should reduce enemy HP to zero.")
+	_assert(
+		int(battle.get("enemy_hp")) == 0,
+		"The double-result card should make the expression lethal."
+	)
+	_assert(
+		(battle.get("expression_label") as Label).text.ends_with("= 4"),
+		"The battle UI should show the doubled expression result."
+	)
 	_assert(not bool(game_state.get("is_in_combat")), "Victory should clear combat state.")
 	var message_label := battle.get("message_label") as Label
 	_assert(message_label.text.contains("VICTORY"), "Victory should be clearly shown in the battle UI.")

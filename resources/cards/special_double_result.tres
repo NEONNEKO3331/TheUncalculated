@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="CardData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/cards/card_data.gd" id="1_data"]
+
+[resource]
+script = ExtResource("1_data")
+card_id = "special_double_result"
+card_name = "Double Result"
+card_type = 2
+rarity = 2
+description = "Append this card to an expression to double its final result."
+number_value = 0
+operator_symbol = ""
+energy_cost = 0
+result_multiplier = 2

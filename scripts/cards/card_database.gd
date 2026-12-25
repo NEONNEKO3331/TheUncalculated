@@ -19,6 +19,14 @@ func get_cards_by_rarity(rarity: int) -> Array[CardData]:
 	return matching_cards
 
 
+func get_cards_for_character(character_id: String) -> Array[CardData]:
+	var available_cards: Array[CardData] = []
+	for card in cards:
+		if card.character_id.is_empty() or card.character_id == character_id:
+			available_cards.append(card)
+	return available_cards
+
+
 func validate() -> bool:
 	if cards.is_empty():
 		push_error("A card database must contain at least one card.")

@@ -39,8 +39,12 @@ func _update_card_display() -> void:
 
 	if card_data.card_type == CardData.CardType.NUMBER:
 		card_value_label.text = str(card_data.number_value)
-	else:
+	elif card_data.card_type == CardData.CardType.OPERATOR:
 		card_value_label.text = card_data.operator_symbol
+	elif card_data.card_type == CardData.CardType.MODIFIER:
+		card_value_label.text = "×%d" % card_data.result_multiplier
+	else:
+		card_value_label.text = "SKILL"
 
 
 func _gui_input(event: InputEvent) -> void:
@@ -91,6 +95,12 @@ func _update_card_style() -> void:
 	elif card_data != null and card_data.card_type == CardData.CardType.OPERATOR:
 		style.bg_color = Color("#203C4B")
 		style.border_color = Color("#83E4D1")
+	elif card_data != null and card_data.card_type == CardData.CardType.MODIFIER:
+		style.bg_color = Color("#453B22")
+		style.border_color = Color("#F3D77B")
+	elif card_data != null and card_data.is_skill_card():
+		style.bg_color = Color("#302647")
+		style.border_color = Color("#C29AFF")
 	else:
 		style.bg_color = Color("#292044")
 		style.border_color = Color("#7965A5")

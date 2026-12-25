@@ -3,7 +3,7 @@ extends Control
 const CARD_SCENE: PackedScene = preload("res://scenes/cards/card.tscn")
 const CARD_DATABASE = preload("res://resources/cards/card_database.tres")
 
-@onready var hand: CardHand = $MainMargin/MainVBox/HandPanel/Hand
+@onready var hand: CardHand = $MainMargin/MainVBox/HandPanel/HandScroll/Hand
 
 
 func _ready() -> void:

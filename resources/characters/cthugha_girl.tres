@@ -1,4 +1,4 @@
-[gd_resource type="Resource" script_class="CharacterData" load_steps=11 format=3]
+[gd_resource type="Resource" script_class="CharacterData" load_steps=13 format=3]
 
 [ext_resource type="Script" path="res://scripts/characters/character_data.gd" id="1_data"]
 [ext_resource type="Script" path="res://scripts/cards/card_data.gd" id="2_card_data"]
@@ -10,6 +10,8 @@
 [ext_resource type="Resource" path="res://resources/cards/operator_add.tres" id="8_add"]
 [ext_resource type="Resource" path="res://resources/cards/operator_subtract.tres" id="9_subtract"]
 [ext_resource type="Resource" path="res://resources/cards/operator_multiply.tres" id="10_multiply"]
+[ext_resource type="Resource" path="res://resources/cards/skill_cthugha_burn.tres" id="11_burn"]
+[ext_resource type="Resource" path="res://resources/cards/skill_cthugha_vulnerable.tres" id="12_vulnerable"]
 
 [resource]
 script = ExtResource("1_data")
@@ -25,4 +27,4 @@ max_energy = 3
 ability_id = "kindling"
 ability_name = "Kindling"
 ability_description = "The first attack each turn gains bonus damage."
-starting_deck = Array[ExtResource("2_card_data")]([ExtResource("3_number_1"), ExtResource("3_number_1"), ExtResource("4_number_2"), ExtResource("4_number_2"), ExtResource("5_number_3"), ExtResource("5_number_3"), ExtResource("6_number_4"), ExtResource("6_number_4"), ExtResource("7_number_5"), ExtResource("8_add"), ExtResource("8_add"), ExtResource("8_add"), ExtResource("9_subtract"), ExtResource("9_subtract"), ExtResource("10_multiply")])
+starting_deck = Array[ExtResource("2_card_data")]([ExtResource("3_number_1"), ExtResource("3_number_1"), ExtResource("4_number_2"), ExtResource("4_number_2"), ExtResource("5_number_3"), ExtResource("5_number_3"), ExtResource("6_number_4"), ExtResource("6_number_4"), ExtResource("7_number_5"), ExtResource("8_add"), ExtResource("8_add"), ExtResource("8_add"), ExtResource("9_subtract"), ExtResource("9_subtract"), ExtResource("10_multiply"), ExtResource("11_burn"), ExtResource("12_vulnerable")])

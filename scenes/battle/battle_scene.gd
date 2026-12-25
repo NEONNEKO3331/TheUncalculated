@@ -496,9 +496,36 @@ func _update_expression_display() -> void:
 	if expression_cards.is_empty():
 		expression_label.text = "Expression: —"
 		play_expression_button.disabled = true
+		play_expression_button.text = "PLAY · 1 ENERGY"
+		evaluate_expression_button.disabled = false
 		_set_message("Click cards in order to build an expression.", Color("#C8BDE2"))
 		return
 
+	if (
+		expression_cards.size() == 1
+		and expression_cards[0].is_skill_card()
+	):
+		var skill_card := expression_cards[0]
+		var skill_is_valid := _is_valid_skill_card(skill_card)
+		var current_energy := int(GameState.get("energy"))
+		expression_label.text = "Skill: %s" % skill_card.card_name
+		play_expression_button.text = "PLAY · %d ENERGY" % skill_card.energy_cost
+		play_expression_button.disabled = (
+			not skill_is_valid
+			or current_energy < skill_card.energy_cost
+			or enemy_hp <= 0
+		)
+		evaluate_expression_button.disabled = true
+		if not skill_is_valid:
+			_set_message("This skill card has invalid effect data.", Color("#F08B8B"))
+		elif current_energy < skill_card.energy_cost:
+			_set_message("Not enough Energy to play this skill.", Color("#F08B8B"))
+		else:
+			_set_message(skill_card.description, Color("#80E6C0"))
+		return
+
+	play_expression_button.text = "PLAY · 1 ENERGY"
+	evaluate_expression_button.disabled = false
 	expression_label.text = "Expression: %s" % _format_expression()
 
 	var evaluation := ExpressionEvaluatorScript.evaluate(expression_cards)
@@ -518,6 +545,12 @@ func _update_expression_display() -> void:
 func _on_evaluate_expression_pressed() -> void:
 	if is_retention_phase or battle_finished:
 		return
+	if (
+		expression_cards.size() == 1
+		and expression_cards[0].is_skill_card()
+	):
+		_set_message("Skill cards are played directly, not evaluated as expressions.", Color("#F3D77B"))
+		return
 	var evaluation := ExpressionEvaluatorScript.evaluate(expression_cards)
 	if not evaluation["valid"]:
 		_set_message("Invalid expression: %s" % evaluation["error"], Color("#F08B8B"))
@@ -532,6 +565,12 @@ func _on_evaluate_expression_pressed() -> void:
 
 func _on_play_expression_pressed() -> void:
 	if is_retention_phase or battle_finished:
+		return
+	if (
+		expression_cards.size() == 1
+		and expression_cards[0].is_skill_card()
+	):
+		_play_skill_card()
 		return
 	var evaluation := ExpressionEvaluatorScript.evaluate(expression_cards)
 	if not evaluation["valid"]:
@@ -595,6 +634,76 @@ func _on_play_expression_pressed() -> void:
 		_finish_battle(true)
 
 
+func _play_skill_card() -> void:
+	if selected_cards.size() != 1 or expression_cards.size() != 1:
+		_set_message("Select one skill card at a time.", Color("#F08B8B"))
+		return
+
+	var skill_card := expression_cards[0]
+	if not _is_valid_skill_card(skill_card):
+		push_error("A selected skill card has invalid effect data.")
+		_set_message("This skill card cannot be played.", Color("#F08B8B"))
+		return
+
+	var current_energy := int(GameState.get("energy"))
+	if current_energy < skill_card.energy_cost:
+		_set_message("Not enough Energy to play this skill.", Color("#F08B8B"))
+		return
+
+	var card_index := hand.get_children().find(selected_cards[0])
+	if card_index < 0:
+		push_error("The selected skill card is missing from the hand.")
+		return
+	if not turn_manager.discard_hand_indices([card_index]):
+		push_error("The selected skill card could not be moved to the discard pile.")
+		return
+	if not _apply_skill_card_effect(skill_card):
+		push_error("The selected skill card effect could not be applied.")
+		return
+
+	GameState.set("energy", current_energy - skill_card.energy_cost)
+	var played_card_name := skill_card.card_name
+	_update_player_status()
+	_consume_selected_cards()
+	_update_pile_display()
+	_update_expression_display()
+	_set_message("Played %s." % played_card_name, Color("#80E6C0"))
+
+
+func _is_valid_skill_card(skill_card: CardData) -> bool:
+	if skill_card.energy_cost < 0:
+		return false
+	if skill_card.has_skill_effect("APPLY_BURN") or skill_card.has_skill_effect("GAIN_SHIELD"):
+		return skill_card.skill_value > 0
+	if skill_card.has_skill_effect("APPLY_VULNERABLE"):
+		return skill_card.skill_duration > 0
+	return skill_card.has_skill_effect("FREEZE_ENEMY")
+
+
+func _apply_skill_card_effect(skill_card: CardData) -> bool:
+	if skill_card.has_skill_effect("APPLY_BURN"):
+		return enemy_status_manager.apply_effect(
+			StatusEffectManagerScript.Effect.BURN,
+			skill_card.skill_value,
+			skill_card.skill_duration
+		)
+	if skill_card.has_skill_effect("APPLY_VULNERABLE"):
+		return enemy_status_manager.apply_effect(
+			StatusEffectManagerScript.Effect.VULNERABLE,
+			1,
+			skill_card.skill_duration
+		)
+	if skill_card.has_skill_effect("GAIN_SHIELD"):
+		GameState.set(
+			"player_shield",
+			int(GameState.get("player_shield")) + skill_card.skill_value
+		)
+		return true
+	if skill_card.has_skill_effect("FREEZE_ENEMY"):
+		return enemy_status_manager.apply_effect(StatusEffectManagerScript.Effect.FREEZE)
+	return false
+
+
 func _play_combat_animations(damage: int) -> void:
 	var player_tween := create_tween()
 	player_tween.tween_property(player_actor_panel, "scale", Vector2(1.05, 1.05), 0.08)
@@ -627,6 +736,10 @@ func _format_expression() -> String:
 	for card in expression_cards:
 		if card.card_type == CardData.CardType.NUMBER:
 			parts.append(str(card.number_value))
+		elif card.card_type == CardData.CardType.MODIFIER:
+			parts.append("×%d RESULT" % card.result_multiplier)
+		elif card.is_skill_card():
+			parts.append(card.card_name)
 		else:
 			parts.append(card.operator_symbol)
 	return " ".join(parts)

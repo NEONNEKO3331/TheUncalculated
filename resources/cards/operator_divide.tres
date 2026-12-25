@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="CardData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/cards/card_data.gd" id="1_data"]
+
+[resource]
+script = ExtResource("1_data")
+card_id = "operator_divide"
+card_name = "Division"
+card_type = 1
+rarity = 1
+description = "Divide the left number by the right. The result must be an integer and cannot divide by zero."
+number_value = 0
+operator_symbol = "÷"
+energy_cost = 0

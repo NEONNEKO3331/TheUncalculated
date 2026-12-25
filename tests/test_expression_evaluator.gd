@@ -17,6 +17,7 @@ func _initialize() -> void:
 	_test_invalid_card_order()
 	_test_unsupported_operator()
 	_test_expression_size_limit()
+	_test_result_modifier()
 	_test_hand_can_form_expression()
 
 	if failure_count == 0:
@@ -109,7 +110,30 @@ func _test_expression_size_limit() -> void:
 			_operator("+"),
 			_number(4)
 		],
-		"An expression cannot contain more than five cards."
+		"An expression cannot contain more than six cards."
+	)
+
+
+func _test_result_modifier() -> void:
+	var double_result := CardDataScript.new() as CardDataScript
+	double_result.card_type = CardDataScript.CardType.MODIFIER
+	double_result.result_multiplier = 2
+	_assert_result(
+		[_number(3), _operator("+"), _number(4), double_result],
+		14,
+		"a final modifier doubles the evaluated result"
+	)
+	_assert_invalid(
+		[_number(3), double_result, _operator("+"), _number(4)],
+		"Use alternating number and operator cards, starting and ending with a number."
+	)
+
+	var invalid_multiplier := CardDataScript.new() as CardDataScript
+	invalid_multiplier.card_type = CardDataScript.CardType.MODIFIER
+	invalid_multiplier.result_multiplier = 0
+	_assert_invalid(
+		[_number(3), _operator("+"), _number(4), invalid_multiplier],
+		"An expression modifier must have a positive multiplier."
 	)
 
 

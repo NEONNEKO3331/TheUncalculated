@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="CardData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/cards/card_data.gd" id="1_data"]
+
+[resource]
+script = ExtResource("1_data")
+card_id = "skill_cthugha_vulnerable"
+card_name = "Expose Weakness"
+card_type = 3
+rarity = 0
+character_id = "cthugha_girl"
+description = "Apply Vulnerable to the enemy for 2 turns. Costs 1 Energy."
+energy_cost = 1
+skill_effect = 2
+skill_duration = 2

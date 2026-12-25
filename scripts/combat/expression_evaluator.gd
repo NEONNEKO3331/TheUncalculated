@@ -3,7 +3,8 @@ class_name ExpressionEvaluator
 
 const MIN_NUMBER_CARDS: int = 2
 const MAX_NUMBER_CARDS: int = 3
-const MAX_EXPRESSION_CARDS: int = 5
+const MAX_ARITHMETIC_CARDS: int = 5
+const MAX_EXPRESSION_CARDS: int = MAX_ARITHMETIC_CARDS + 1
 
 
 static func evaluate(cards: Array[CardData]) -> Dictionary:
@@ -11,9 +12,15 @@ static func evaluate(cards: Array[CardData]) -> Dictionary:
 	if not validation_error.is_empty():
 		return _failure(validation_error)
 
+	var arithmetic_card_count := cards.size()
+	var result_multiplier := 1
+	if cards.back().card_type == CardData.CardType.MODIFIER:
+		arithmetic_card_count -= 1
+		result_multiplier = cards.back().result_multiplier
+
 	var values: Array[int] = []
 	var operators: Array[String] = []
-	for index in range(cards.size()):
+	for index in range(arithmetic_card_count):
 		var card := cards[index]
 		if index % 2 == 0:
 			values.append(card.number_value)
@@ -48,7 +55,7 @@ static func evaluate(cards: Array[CardData]) -> Dictionary:
 				result -= values[index + 1]
 	return {
 		"valid": true,
-		"value": result,
+		"value": result * result_multiplier,
 		"error": ""
 	}
 
@@ -77,20 +84,32 @@ static func can_form_expression(cards: Array[CardData]) -> bool:
 
 
 static func _validate(cards: Array[CardData]) -> String:
-	if cards.size() < 3:
+	if cards.is_empty():
 		return "An expression needs at least two numbers and one operator."
 	if cards.size() > MAX_EXPRESSION_CARDS:
-		return "An expression cannot contain more than five cards."
-	if cards.size() % 2 == 0:
+		return "An expression cannot contain more than six cards."
+
+	for card in cards:
+		if card == null:
+			return "The expression contains an invalid card."
+
+	var arithmetic_card_count := cards.size()
+	if cards.back().card_type == CardData.CardType.MODIFIER:
+		if cards.back().result_multiplier <= 0:
+			return "An expression modifier must have a positive multiplier."
+		arithmetic_card_count -= 1
+
+	if arithmetic_card_count < 3:
+		return "An expression needs at least two numbers and one operator."
+	if arithmetic_card_count > MAX_ARITHMETIC_CARDS:
+		return "An expression cannot contain more than five arithmetic cards."
+	if arithmetic_card_count % 2 == 0:
 		return "Use alternating number and operator cards, starting and ending with a number."
 
 	var number_count := 0
 	var operator_count := 0
-	for index in range(cards.size()):
+	for index in range(arithmetic_card_count):
 		var card := cards[index]
-		if card == null:
-			return "The expression contains an invalid card."
-
 		if index % 2 == 0:
 			if card.card_type != CardData.CardType.NUMBER:
 				return "Expected a number card at position %d." % (index + 1)

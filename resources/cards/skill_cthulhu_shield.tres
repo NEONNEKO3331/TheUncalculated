@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="CardData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/cards/card_data.gd" id="1_data"]
+
+[resource]
+script = ExtResource("1_data")
+card_id = "skill_cthulhu_shield"
+card_name = "Abyssal Guard"
+card_type = 3
+rarity = 0
+character_id = "cthulhu_girl"
+description = "Gain 5 Shield. Costs 1 Energy."
+energy_cost = 1
+skill_effect = 3
+skill_value = 5

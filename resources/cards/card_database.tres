@@ -1,4 +1,4 @@
-[gd_resource type="Resource" script_class="CardDatabase" load_steps=11 format=3]
+[gd_resource type="Resource" script_class="CardDatabase" load_steps=22 format=3]
 
 [ext_resource type="Script" path="res://scripts/cards/card_database.gd" id="1_database"]
 [ext_resource type="Script" path="res://scripts/cards/card_data.gd" id="2_card_data"]
@@ -10,7 +10,38 @@
 [ext_resource type="Resource" path="res://resources/cards/operator_add.tres" id="8_add"]
 [ext_resource type="Resource" path="res://resources/cards/operator_subtract.tres" id="9_subtract"]
 [ext_resource type="Resource" path="res://resources/cards/operator_multiply.tres" id="10_multiply"]
+[ext_resource type="Resource" path="res://resources/cards/number_6.tres" id="11_number_6"]
+[ext_resource type="Resource" path="res://resources/cards/number_7.tres" id="12_number_7"]
+[ext_resource type="Resource" path="res://resources/cards/number_8.tres" id="13_number_8"]
+[ext_resource type="Resource" path="res://resources/cards/number_9.tres" id="14_number_9"]
+[ext_resource type="Resource" path="res://resources/cards/number_10.tres" id="15_number_10"]
+[ext_resource type="Resource" path="res://resources/cards/operator_divide.tres" id="16_divide"]
+[ext_resource type="Resource" path="res://resources/cards/special_double_result.tres" id="17_double_result"]
+[ext_resource type="Resource" path="res://resources/cards/skill_cthugha_burn.tres" id="18_cthugha_burn"]
+[ext_resource type="Resource" path="res://resources/cards/skill_cthugha_vulnerable.tres" id="19_cthugha_vulnerable"]
+[ext_resource type="Resource" path="res://resources/cards/skill_cthulhu_shield.tres" id="20_cthulhu_shield"]
+[ext_resource type="Resource" path="res://resources/cards/skill_cthulhu_freeze.tres" id="21_cthulhu_freeze"]
 
 [resource]
 script = ExtResource("1_database")
-cards = Array[ExtResource("2_card_data")]([ExtResource("3_number_1"), ExtResource("4_number_2"), ExtResource("5_number_3"), ExtResource("6_number_4"), ExtResource("7_number_5"), ExtResource("8_add"), ExtResource("9_subtract"), ExtResource("10_multiply")])
+cards = Array[ExtResource("2_card_data")]([
+ExtResource("3_number_1"),
+ExtResource("4_number_2"),
+ExtResource("5_number_3"),
+ExtResource("6_number_4"),
+ExtResource("7_number_5"),
+ExtResource("8_add"),
+ExtResource("9_subtract"),
+ExtResource("10_multiply"),
+ExtResource("11_number_6"),
+ExtResource("12_number_7"),
+ExtResource("13_number_8"),
+ExtResource("14_number_9"),
+ExtResource("15_number_10"),
+ExtResource("16_divide"),
+ExtResource("17_double_result"),
+ExtResource("18_cthugha_burn"),
+ExtResource("19_cthugha_vulnerable"),
+ExtResource("20_cthulhu_shield"),
+ExtResource("21_cthulhu_freeze")
+])
