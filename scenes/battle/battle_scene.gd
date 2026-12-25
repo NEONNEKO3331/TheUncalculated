@@ -2,6 +2,7 @@ extends Control
 
 const MAIN_MENU_SCENE: String = "res://scenes/main_menu/main_menu.tscn"
 const CARD_SCENE: PackedScene = preload("res://scenes/cards/card.tscn")
+const ExpressionEvaluatorScript = preload("res://scripts/combat/expression_evaluator.gd")
 const CharacterDataScript = preload("res://scripts/characters/character_data.gd")
 const BattleBackgroundScript = preload("res://scripts/ui/battle_background.gd")
 const STARTING_HAND_SIZE: int = 5
@@ -15,7 +16,10 @@ var enemy_hp_bar: ProgressBar
 var enemy_hp_label: Label
 var energy_label: Label
 var message_label: Label
+var expression_label: Label
 var hand: CardHand
+var selected_cards: Array[GameCard] = []
+var expression_cards: Array[CardData] = []
 
 
 func _ready() -> void:
@@ -212,7 +216,7 @@ func _build_actor_panel(
 
 func _build_hand_panel() -> PanelContainer:
 	var panel := PanelContainer.new()
-	panel.custom_minimum_size.y = 255
+	panel.custom_minimum_size.y = 290
 	panel.add_theme_stylebox_override(
 		"panel",
 		_make_panel_style(Color("#17152A"), Color("#453D61"), 2)
@@ -230,11 +234,33 @@ func _build_hand_panel() -> PanelContainer:
 	margin.add_child(content)
 
 	var hand_title := Label.new()
-	hand_title.text = "YOUR HAND"
+	hand_title.text = "YOUR HAND  ·  CLICK CARDS IN EXPRESSION ORDER"
 	hand_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	hand_title.add_theme_font_size_override("font_size", 15)
 	hand_title.add_theme_color_override("font_color", Color("#F3D77B"))
 	content.add_child(hand_title)
+
+	var expression_row := HBoxContainer.new()
+	expression_row.add_theme_constant_override("separation", 8)
+	content.add_child(expression_row)
+
+	expression_label = Label.new()
+	expression_label.text = "Expression: —"
+	expression_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	expression_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	expression_label.add_theme_font_size_override("font_size", 14)
+	expression_label.add_theme_color_override("font_color", Color("#E7E0F4"))
+	expression_row.add_child(expression_label)
+
+	var clear_button := Button.new()
+	clear_button.text = "CLEAR"
+	clear_button.pressed.connect(_on_clear_expression_pressed)
+	expression_row.add_child(clear_button)
+
+	var evaluate_button := Button.new()
+	evaluate_button.text = "EVALUATE"
+	evaluate_button.pressed.connect(_on_evaluate_expression_pressed)
+	expression_row.add_child(evaluate_button)
 
 	var scroll := ScrollContainer.new()
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -281,12 +307,37 @@ func _build_footer() -> Control:
 
 
 func _populate_hand(starting_deck: Array) -> void:
-	for index in range(STARTING_HAND_SIZE):
-		var card_data := starting_deck[index] as CardData
+	var hand_data: Array[CardData] = []
+	var number_cards: Array[CardData] = []
+	var operator_cards: Array[CardData] = []
+	for item in starting_deck:
+		var card_data := item as CardData
 		if card_data == null:
 			push_error("The selected character's starter deck contains an invalid card resource.")
 			return
+		if card_data.card_type == CardData.CardType.NUMBER and number_cards.size() < 3:
+			number_cards.append(card_data)
 
+	for preferred_symbol in ["+", "×", "-", "/", "÷", "*"]:
+		for item in starting_deck:
+			var card_data := item as CardData
+			if (
+				card_data != null
+				and card_data.card_type == CardData.CardType.OPERATOR
+				and card_data.operator_symbol == preferred_symbol
+			):
+				operator_cards.append(card_data)
+				break
+		if operator_cards.size() == 2:
+			break
+
+	hand_data.append_array(number_cards)
+	hand_data.append_array(operator_cards)
+	if hand_data.size() != STARTING_HAND_SIZE:
+		push_error("The preview hand requires three number cards and two operator cards.")
+		return
+
+	for card_data in hand_data:
 		var card := CARD_SCENE.instantiate() as GameCard
 		hand.add_child(card)
 		card.set_card_data(card_data)
@@ -330,13 +381,78 @@ func _make_panel_style(background: Color, border: Color, border_width: int) -> S
 
 
 func _on_card_clicked(card: GameCard) -> void:
-	var card_name := card.card_data.card_name if card.card_data != null else "Unknown Card"
-	message_label.text = "Selected: %s" % card_name
+	if card.card_data == null:
+		return
+
+	if card.is_selected:
+		selected_cards.append(card)
+		expression_cards.append(card.card_data)
+	else:
+		var selected_index := selected_cards.find(card)
+		if selected_index >= 0:
+			selected_cards.remove_at(selected_index)
+			expression_cards.remove_at(selected_index)
+
+	_update_expression_display()
+
+
+func _update_expression_display() -> void:
+	if expression_cards.is_empty():
+		expression_label.text = "Expression: —"
+		_set_message("Click cards in order to build an expression.", Color("#C8BDE2"))
+		return
+
+	expression_label.text = "Expression: %s" % _format_expression()
+
+	var evaluation := ExpressionEvaluatorScript.evaluate(expression_cards)
+	if evaluation["valid"]:
+		_set_message("Valid expression. Press EVALUATE to see the result.", Color("#80E6C0"))
+	elif expression_cards.size() < 3:
+		_set_message("Incomplete: %s" % evaluation["error"], Color("#F3D77B"))
+	else:
+		_set_message("Invalid: %s" % evaluation["error"], Color("#F08B8B"))
+
+
+func _on_evaluate_expression_pressed() -> void:
+	var evaluation := ExpressionEvaluatorScript.evaluate(expression_cards)
+	if not evaluation["valid"]:
+		_set_message("Invalid expression: %s" % evaluation["error"], Color("#F08B8B"))
+		return
+
+	expression_label.text = "Expression: %s = %d" % [
+		_format_expression(),
+		evaluation["value"]
+	]
+	_set_message("Result: %d. Combat resolution is implemented in Task 06." % evaluation["value"], Color("#80E6C0"))
+
+
+func _on_clear_expression_pressed() -> void:
+	for card in selected_cards:
+		card.is_selected = false
+		card._update_card_style()
+	selected_cards.clear()
+	expression_cards.clear()
+	_update_expression_display()
+
+
+func _format_expression() -> String:
+	var parts := PackedStringArray()
+	for card in expression_cards:
+		if card.card_type == CardData.CardType.NUMBER:
+			parts.append(str(card.number_value))
+		else:
+			parts.append(card.operator_symbol)
+	return " ".join(parts)
+
+
+func _set_message(text: String, color: Color) -> void:
+	message_label.text = text
+	message_label.add_theme_color_override("font_color", color)
 
 
 func _on_card_dropped(card: GameCard) -> void:
 	var card_name := card.card_data.card_name if card.card_data != null else "Unknown Card"
-	message_label.text = "Reordered: %s" % card_name
+	_set_message("Reordered: %s" % card_name, Color("#C8BDE2"))
 
 
 func _on_end_turn_pressed() -> void:
