@@ -44,11 +44,10 @@ func _build_interface() -> void:
 
     # Display player data
     var player_info := Label.new()
-    player_info.text = "HP: %d / %d    Energy: %d    Gold: %d" % [
+    player_info.text = "HP: %d / %d    Energy: %d" % [
         GameState.player_hp,
         GameState.max_player_hp,
-        GameState.energy,
-        GameState.gold
+        GameState.energy
     ]
     player_info.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
     player_info.add_theme_font_size_override("font_size", 18)

@@ -3,7 +3,6 @@ extends Control
 const CARD_SCENE: PackedScene = preload("res://scenes/cards/card.tscn")
 const MAP_SCENE: String = "res://scenes/map/map_scene.tscn"
 const PROTOTYPE_ROOM_SCENE: String = "res://scenes/prototype_room/prototype_room.tscn"
-const CARD_REMOVAL_COST: int = 50
 
 var deck_cards: HBoxContainer
 var deck_summary_label: Label
@@ -46,7 +45,7 @@ func _build_interface() -> void:
 	layout.add_child(title)
 
 	var instructions := Label.new()
-	instructions.text = "Upgrade cards for free or remove a card for %d Gold. Keep the deck playable." % CARD_REMOVAL_COST
+	instructions.text = "Upgrade costs: Common 20 · Rare 25 · Epic 40 · Special 60 Gold. Remove a card for 20 Gold; keep the deck playable."
 	instructions.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	instructions.add_theme_font_size_override("font_size", 15)
 	instructions.add_theme_color_override("font_color", Color("#C8BDE2"))
@@ -147,33 +146,38 @@ func _on_card_clicked(card: GameCard, index: int) -> void:
 
 
 func _update_selection_state() -> void:
-	var can_upgrade := (
-		selected_index >= 0
-		and GameState.can_upgrade_run_deck_card(selected_index)
-	)
+	var upgrade_cost: int = GameState.get_run_deck_card_upgrade_cost(selected_index)
+	var can_upgrade := upgrade_cost >= 0 and GameState.gold >= upgrade_cost
 	upgrade_button.disabled = not can_upgrade
+	upgrade_button.text = (
+		"UPGRADE · %d GOLD" % upgrade_cost
+		if upgrade_cost >= 0
+		else "UPGRADE SELECTED CARD"
+	)
 	var can_remove := (
 		selected_index >= 0
-		and GameState.gold >= CARD_REMOVAL_COST
+		and GameState.gold >= GameState.DECK_CARD_REMOVAL_COST
 		and GameState.can_remove_run_deck_card(selected_index)
 	)
 	remove_button.disabled = not can_remove
 	if selected_card == null:
 		message_label.text = "Select a card to view its available actions."
-	elif can_upgrade and can_remove:
-		message_label.text = "%s can be upgraded or removed for %d Gold." % [
+	elif upgrade_cost >= 0 and can_remove:
+		message_label.text = "%s can be upgraded for %d or removed for %d Gold." % [
 			selected_card.card_data.card_name,
-			CARD_REMOVAL_COST
+			upgrade_cost,
+			GameState.DECK_CARD_REMOVAL_COST
 		]
-	elif can_upgrade:
-		message_label.text = "%s can be upgraded; removal needs %d Gold and a playable deck." % [
+	elif upgrade_cost >= 0:
+		message_label.text = "%s upgrade costs %d Gold; removal needs %d Gold and a playable deck." % [
 			selected_card.card_data.card_name,
-			CARD_REMOVAL_COST
+			upgrade_cost,
+			GameState.DECK_CARD_REMOVAL_COST
 		]
 	elif can_remove:
 		message_label.text = "%s can be removed for %d Gold." % [
 			selected_card.card_data.card_name,
-			CARD_REMOVAL_COST
+			GameState.DECK_CARD_REMOVAL_COST
 		]
 	else:
 		message_label.text = "Keep at least five cards and one valid expression."
@@ -182,6 +186,10 @@ func _update_selection_state() -> void:
 func _on_upgrade_pressed() -> void:
 	if selected_index < 0:
 		return
+	var upgrade_cost: int = GameState.get_run_deck_card_upgrade_cost(selected_index)
+	if upgrade_cost >= 0 and GameState.gold < upgrade_cost:
+		message_label.text = "Upgrade needs %d Gold." % upgrade_cost
+		return
 	if not GameState.upgrade_run_deck_card(selected_index):
 		_rebuild_cards()
 		message_label.text = "The selected card could not be upgraded."
@@ -189,20 +197,20 @@ func _on_upgrade_pressed() -> void:
 
 	var upgraded_card: CardData = GameState.run_deck[selected_index]
 	_rebuild_cards()
-	message_label.text = "%s upgraded!" % upgraded_card.card_name
+	message_label.text = "%s upgraded for %d Gold." % [upgraded_card.card_name, upgrade_cost]
 
 
 func _on_remove_pressed() -> void:
 	if selected_index < 0:
 		return
 	var removed_card_name := selected_card.card_data.card_name
-	if not GameState.remove_run_deck_card_for_gold(selected_index, CARD_REMOVAL_COST):
+	if not GameState.remove_run_deck_card_for_gold(selected_index):
 		_rebuild_cards()
-		message_label.text = "Removal needs %d Gold and must leave at least five playable cards." % CARD_REMOVAL_COST
+		message_label.text = "Removal needs %d Gold and must leave at least five playable cards." % GameState.DECK_CARD_REMOVAL_COST
 		return
 
 	_rebuild_cards()
-	message_label.text = "%s removed for %d Gold." % [removed_card_name, CARD_REMOVAL_COST]
+	message_label.text = "%s removed for %d Gold." % [removed_card_name, GameState.DECK_CARD_REMOVAL_COST]
 
 
 func _on_done_pressed() -> void:

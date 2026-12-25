@@ -1,11 +1,15 @@
 extends Node
 
+signal gold_changed(amount: int)
+
 const CharacterDataScript = preload("res://scripts/characters/character_data.gd")
 const ExpressionEvaluatorScript = preload("res://scripts/combat/expression_evaluator.gd")
 const MapGeneratorScript = preload("res://scripts/roguelike/map_generator.gd")
 const MapNodeDataScript = preload("res://scripts/roguelike/map_node_data.gd")
 const MapRunDataScript = preload("res://scripts/roguelike/map_run_data.gd")
 const MINIMUM_RUN_DECK_SIZE: int = 5
+const DECK_CARD_REMOVAL_COST: int = 20
+const EPIC_RARITY_ID: int = 3
 
 # Player data
 var player_hp: int = 80
@@ -17,7 +21,12 @@ var max_energy: int = 3
 var player_shield: int = 0
 
 # Run data
-var gold: int = 0
+var gold: int = 0:
+    set(value):
+        if gold == value:
+            return
+        gold = value
+        gold_changed.emit(gold)
 var current_floor: int = 1
 var current_enemy_rank: String = "normal"
 var pending_reward_gold: int = 0
@@ -87,13 +96,13 @@ func complete_active_map_node() -> bool:
     return map_run != null and map_run.complete_active_node()
 
 
-func remove_run_deck_card_for_gold(index: int, cost: int) -> bool:
-    if cost <= 0 or gold < cost or not can_remove_run_deck_card(index):
+func remove_run_deck_card_for_gold(index: int) -> bool:
+    if gold < DECK_CARD_REMOVAL_COST or not can_remove_run_deck_card(index):
         return false
-    if not spend_gold(cost):
+    if not spend_gold(DECK_CARD_REMOVAL_COST):
         return false
     if not remove_run_deck_card(index):
-        add_gold(cost)
+        add_gold(DECK_CARD_REMOVAL_COST)
         push_error("The selected card could not be removed after charging Gold.")
         return false
     return true
@@ -178,13 +187,31 @@ func can_upgrade_run_deck_card(index: int) -> bool:
 
 
 func upgrade_run_deck_card(index: int) -> bool:
-    if not can_upgrade_run_deck_card(index):
+    var cost := get_run_deck_card_upgrade_cost(index)
+    if cost < 0 or gold < cost:
         return false
     var upgraded_card: CardData = run_deck[index].create_upgraded_copy()
     if upgraded_card == null:
         return false
+    if not spend_gold(cost):
+        return false
     run_deck[index] = upgraded_card
     return true
+
+
+func get_run_deck_card_upgrade_cost(index: int) -> int:
+    if not can_upgrade_run_deck_card(index):
+        return -1
+    match run_deck[index].rarity:
+        CardData.Rarity.COMMON:
+            return 20
+        CardData.Rarity.RARE:
+            return 25
+        EPIC_RARITY_ID:
+            return 40
+        CardData.Rarity.SPECIAL:
+            return 60
+    return -1
 
 
 func can_remove_run_deck_card(index: int) -> bool:

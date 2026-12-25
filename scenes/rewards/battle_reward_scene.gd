@@ -40,10 +40,7 @@ func _build_interface() -> void:
 	container.add_child(title)
 
 	var gold_label := Label.new()
-	gold_label.text = "Gold received: +%d    Total Gold: %d" % [
-		GameState.pending_reward_gold,
-		GameState.gold
-	]
+	gold_label.text = "Gold received: +%d" % GameState.pending_reward_gold
 	gold_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	gold_label.add_theme_font_size_override("font_size", 20)
 	gold_label.add_theme_color_override("font_color", Color("#80E6C0"))

@@ -60,6 +60,10 @@ func _build_interface() -> void:
 	run_status_label.add_theme_color_override("font_color", Color("#80E6C0"))
 	header.add_child(run_status_label)
 
+	var hud_space := Control.new()
+	hud_space.custom_minimum_size.x = 180
+	header.add_child(hud_space)
+
 	var map_scroll := ScrollContainer.new()
 	map_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	map_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
@@ -87,10 +91,9 @@ func _build_interface() -> void:
 
 func _refresh_map() -> void:
 	map_graph.call("refresh")
-	run_status_label.text = "HP %d/%d    GOLD %d    FLOOR %d" % [
+	run_status_label.text = "HP %d/%d    FLOOR %d" % [
 		GameState.player_hp,
 		GameState.max_player_hp,
-		GameState.gold,
 		GameState.current_floor
 	]
 	if GameState.map_run.is_run_complete():

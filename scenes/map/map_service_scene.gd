@@ -243,10 +243,9 @@ func _on_leave_node_pressed() -> void:
 func _update_stats() -> void:
 	if stats_label == null:
 		return
-	stats_label.text = "HP %d/%d    GOLD %d" % [
+	stats_label.text = "HP %d/%d" % [
 		GameState.player_hp,
-		GameState.max_player_hp,
-		GameState.gold
+		GameState.max_player_hp
 	]
 
 

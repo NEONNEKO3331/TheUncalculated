@@ -12,7 +12,7 @@ func _ready() -> void:
 
 func _run_tests() -> void:
 	GameState.start_new_run(CTHUGHA_CHARACTER)
-	GameState.add_gold(50)
+	GameState.add_gold(40)
 	var upgrade_screen := CardUpgradeScene.instantiate() as Control
 	get_tree().root.call_deferred("add_child", upgrade_screen)
 	await get_tree().process_frame
@@ -28,9 +28,11 @@ func _run_tests() -> void:
 	first_card.is_selected = true
 	upgrade_screen.call("_on_card_clicked", first_card, 0)
 	_assert(not upgrade_button.disabled, "Selecting an eligible card should enable upgrading.")
+	_assert(upgrade_button.text == "UPGRADE · 20 GOLD", "The UI should show the selected card's upgrade price.")
 	_assert(not remove_button.disabled, "Selecting a card should enable removal above the minimum deck size.")
 	upgrade_screen.call("_on_upgrade_pressed")
 
+	_assert(GameState.gold == 20, "Upgrading a Common card should cost 20 Gold.")
 	_assert(GameState.run_deck[0].is_upgraded, "The selected run-deck card should be upgraded.")
 	_assert(GameState.run_deck[0].number_value == 2, "The selected number should gain one.")
 	_assert(upgrade_button.disabled, "A new selection should be required after upgrading.")
@@ -50,7 +52,7 @@ func _run_tests() -> void:
 	var removed_card: CardData = GameState.run_deck[9]
 	upgrade_screen.call("_on_remove_pressed")
 	_assert(GameState.run_deck.size() == 16, "Removing a card should shrink the run deck.")
-	_assert(GameState.gold == 0, "Removing a card should cost 50 Gold.")
+	_assert(GameState.gold == 0, "Removing a card should cost 20 Gold.")
 	_assert(not GameState.run_deck.has(removed_card), "The selected card should leave the run deck.")
 	_assert(deck_cards.get_child_count() == 16, "The screen should refresh after removing a card.")
 

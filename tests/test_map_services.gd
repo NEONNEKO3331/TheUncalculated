@@ -128,7 +128,7 @@ func _test_paid_deck_removal() -> void:
 	GameState.begin_map_run(4004)
 	var deck_node := _find_node(MapNodeDataScript.NodeType.DECK_MANAGEMENT)
 	_activate_node(deck_node)
-	GameState.gold = 50
+	GameState.gold = 20
 	var removable_index := -1
 	for index in range(GameState.run_deck.size()):
 		if GameState.can_remove_run_deck_card(index):
@@ -146,7 +146,7 @@ func _test_paid_deck_removal() -> void:
 	manager.call("_on_card_clicked", card, removable_index)
 	manager.call("_on_remove_pressed")
 	_assert(GameState.run_deck.size() == deck_size - 1, "The deck service should remove a card.")
-	_assert(GameState.gold == 0, "Removing a card should cost 50 Gold.")
+	_assert(GameState.gold == 0, "Removing a card should cost 20 Gold.")
 	manager.queue_free()
 	await get_tree().process_frame
 

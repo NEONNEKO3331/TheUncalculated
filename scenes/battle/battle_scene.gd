@@ -150,6 +150,10 @@ func _build_header() -> Control:
 	leave_button.text = "LEAVE BATTLE"
 	leave_button.pressed.connect(_on_leave_battle_pressed)
 	header.add_child(leave_button)
+
+	var hud_space := Control.new()
+	hud_space.custom_minimum_size.x = 180
+	header.add_child(hud_space)
 	return header
 
 

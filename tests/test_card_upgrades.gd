@@ -43,7 +43,12 @@ func _test_run_deck_upgrade() -> void:
 	_assert(game_state.run_deck[0] != source_card, "Run cards should not share mutable resources with character data.")
 	_assert(game_state.run_deck[0] != game_state.run_deck[1], "Each copy of a repeated card should be independently upgradeable.")
 	_assert(game_state.can_upgrade_run_deck_card(0), "Number cards should be upgradeable.")
+	_assert(game_state.get_run_deck_card_upgrade_cost(0) == 20, "Common upgrades should cost 20 Gold.")
+	_assert(not game_state.upgrade_run_deck_card(0), "An upgrade should be rejected when Gold is insufficient.")
+	_assert(game_state.gold == 0, "A rejected upgrade should not spend Gold.")
+	game_state.add_gold(20)
 	_assert(game_state.upgrade_run_deck_card(0), "The selected run-deck card should upgrade.")
+	_assert(game_state.gold == 0, "Upgrading a Common card should spend 20 Gold.")
 	_assert(game_state.run_deck[0].is_upgraded, "An upgraded card should retain its upgrade state.")
 	_assert(game_state.run_deck[0].number_value == original_value + 1, "Upgrading a number should add one.")
 	_assert(game_state.run_deck[1].number_value == original_value, "Upgrading one copy should not change another.")
@@ -52,6 +57,28 @@ func _test_run_deck_upgrade() -> void:
 	_assert(not game_state.upgrade_run_deck_card(0), "A second upgrade attempt should be rejected.")
 	_assert(not game_state.can_upgrade_run_deck_card(9), "Operator cards should not be upgradeable.")
 	_assert(not game_state.can_upgrade_run_deck_card(-1), "Negative deck indices should be rejected.")
+
+	var rare_card := NUMBER_ONE_CARD.duplicate(true) as CardDataScript
+	rare_card.rarity = CardDataScript.Rarity.RARE
+	var epic_card := NUMBER_ONE_CARD.duplicate(true) as CardDataScript
+	epic_card.rarity = CardDataScript.Rarity.EPIC
+	var special_card := NUMBER_ONE_CARD.duplicate(true) as CardDataScript
+	special_card.rarity = CardDataScript.Rarity.SPECIAL
+	game_state.run_deck.append_array([rare_card, epic_card, special_card])
+	var rare_index := game_state.run_deck.size() - 3
+	var epic_index := game_state.run_deck.size() - 2
+	var special_index := game_state.run_deck.size() - 1
+	_assert(game_state.get_run_deck_card_upgrade_cost(rare_index) == 25, "Rare upgrades should cost 25 Gold.")
+	_assert(game_state.get_run_deck_card_upgrade_cost(epic_index) == 40, "Epic upgrades should cost 40 Gold.")
+	_assert(game_state.get_run_deck_card_upgrade_cost(special_index) == 60, "Special upgrades should cost 60 Gold.")
+
+	game_state.add_gold(125)
+	_assert(game_state.upgrade_run_deck_card(rare_index), "A Rare card should upgrade when its cost is affordable.")
+	_assert(game_state.gold == 100, "Upgrading a Rare card should spend 25 Gold.")
+	_assert(game_state.upgrade_run_deck_card(epic_index), "An Epic card should upgrade when its cost is affordable.")
+	_assert(game_state.gold == 60, "Upgrading an Epic card should spend 40 Gold.")
+	_assert(game_state.upgrade_run_deck_card(special_index), "A Special card should upgrade when its cost is affordable.")
+	_assert(game_state.gold == 0, "Upgrading a Special card should spend 60 Gold.")
 
 	game_state.start_new_run(CTHULHU_CHARACTER as CharacterDataScript)
 	_assert(not game_state.run_deck[0].is_upgraded, "Starting a new run should discard upgrades from the previous run.")
