@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="BattleRewardData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/rewards/battle_reward_data.gd" id="1_data"]
+
+[resource]
+script = ExtResource("1_data")
+minimum_gold = 30
+maximum_gold = 40
+minimum_card_rarity = 1
+maximum_card_rarity = 1
+guaranteed_special_cards = 1
+card_choice_count = 3

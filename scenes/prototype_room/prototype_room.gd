@@ -1,6 +1,8 @@
 extends Control
 
 const CharacterDataScript = preload("res://scripts/characters/character_data.gd")
+const BATTLE_SCENE: String = "res://scenes/battle/battle_scene.tscn"
+const DECK_MANAGEMENT_SCENE: String = "res://scenes/deck_upgrade/deck_upgrade.tscn"
 
 
 func _ready() -> void:
@@ -20,8 +22,8 @@ func _build_interface() -> void:
     container.alignment = BoxContainer.ALIGNMENT_CENTER
     container.add_theme_constant_override("separation", 24)
     container.set_anchors_preset(Control.PRESET_CENTER)
-    container.position = Vector2(-300, -140)
-    container.size = Vector2(600, 280)
+    container.position = Vector2(-350, -250)
+    container.size = Vector2(700, 500)
     add_child(container)
 
     # Page title
@@ -54,14 +56,14 @@ func _build_interface() -> void:
     container.add_child(player_info)
 
     var selected_character: CharacterDataScript = GameState.get("selected_character")
-    var starting_deck: Array = GameState.get("starting_deck")
+    var run_deck: Array = GameState.get("run_deck")
     var character_info := Label.new()
     if selected_character != null:
-        character_info.text = "%s — %s\nAbility: %s\nStarting deck: %d cards" % [
+        character_info.text = "%s — %s\nAbility: %s\nRun deck: %d cards" % [
             selected_character.character_name,
             selected_character.character_title,
             selected_character.ability_name,
-            starting_deck.size()
+            run_deck.size()
         ]
     else:
         character_info.text = "No character selected"
@@ -70,6 +72,21 @@ func _build_interface() -> void:
     character_info.add_theme_color_override("font_color", Color("#F3D77B"))
     container.add_child(character_info)
 
+    var start_battle_button := Button.new()
+    start_battle_button.text = "START BATTLE"
+    start_battle_button.custom_minimum_size = Vector2(280, 50)
+    start_battle_button.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+    start_battle_button.pressed.connect(_on_start_battle_pressed)
+    container.add_child(start_battle_button)
+
+    var manage_deck_button := Button.new()
+    manage_deck_button.text = "MANAGE DECK"
+    manage_deck_button.custom_minimum_size = Vector2(280, 44)
+    manage_deck_button.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+    manage_deck_button.disabled = GameState.run_deck.is_empty()
+    manage_deck_button.pressed.connect(_on_manage_deck_pressed)
+    container.add_child(manage_deck_button)
+
     # Back button
     var back_button := Button.new()
     back_button.text = "BACK TO MAIN MENU"
@@ -77,6 +94,20 @@ func _build_interface() -> void:
     back_button.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
     back_button.pressed.connect(_on_back_pressed)
     container.add_child(back_button)
+
+
+func _on_start_battle_pressed() -> void:
+    if GameState.run_deck.size() < GameState.MINIMUM_RUN_DECK_SIZE:
+        push_error("Cannot start a battle unless the run deck has at least five cards.")
+        return
+    SceneManager.change_scene_to(BATTLE_SCENE)
+
+
+func _on_manage_deck_pressed() -> void:
+    if GameState.run_deck.is_empty():
+        push_error("There are no cards to manage in the run deck.")
+        return
+    SceneManager.change_scene_to(DECK_MANAGEMENT_SCENE)
 
 
 func _on_back_pressed() -> void:

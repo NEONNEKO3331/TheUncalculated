@@ -1,7 +1,11 @@
 extends Control
 
 const MAIN_MENU_SCENE: String = "res://scenes/main_menu/main_menu.tscn"
+const BATTLE_REWARD_SCENE: String = "res://scenes/rewards/battle_reward_scene.tscn"
 const CARD_SCENE: PackedScene = preload("res://scenes/cards/card.tscn")
+const CARD_DATABASE = preload("res://resources/cards/card_database.tres")
+const BattleRewardDataScript = preload("res://scripts/rewards/battle_reward_data.gd")
+const BattleRewardGeneratorScript = preload("res://scripts/rewards/battle_reward_generator.gd")
 const CombatResolverScript = preload("res://scripts/combat/combat_resolver.gd")
 const TurnManagerScript = preload("res://scripts/combat/turn_manager.gd")
 const StatusEffectManagerScript = preload("res://scripts/combat/status_effect_manager.gd")
@@ -23,6 +27,11 @@ const ENEMY_NAME: String = "VOID WISP"
 const ENEMY_MAX_HP: int = 50
 const ENEMY_MIN_ATTACK: int = 5
 const ENEMY_MAX_ATTACK: int = 8
+const REWARD_DATA_BY_ENEMY_RANK: Dictionary = {
+	"normal": preload("res://resources/rewards/normal_battle_reward.tres"),
+	"elite": preload("res://resources/rewards/elite_battle_reward.tres"),
+	"boss": preload("res://resources/rewards/boss_battle_reward.tres")
+}
 
 var selected_character: CharacterDataScript
 var combat_resolver: CombatResolverScript
@@ -67,8 +76,8 @@ func _ready() -> void:
 		SceneManager.change_scene_to(MAIN_MENU_SCENE)
 		return
 
-	var starting_deck: Array = GameState.get("starting_deck")
-	if starting_deck.size() < STARTING_HAND_SIZE:
+	var run_deck: Array = GameState.get("run_deck")
+	if run_deck.size() < GameState.MINIMUM_RUN_DECK_SIZE:
 		push_error("Battle Scene requires at least five cards in the selected character's starting deck.")
 		SceneManager.change_scene_to(MAIN_MENU_SCENE)
 		return
@@ -79,7 +88,7 @@ func _ready() -> void:
 	player_status_manager = StatusEffectManagerScript.new()
 	enemy_status_manager = StatusEffectManagerScript.new()
 	enemy_hp = ENEMY_MAX_HP
-	if not turn_manager.initialize(starting_deck):
+	if not turn_manager.initialize(run_deck):
 		push_error("Battle Scene could not initialize the selected character's deck.")
 		SceneManager.change_scene_to(MAIN_MENU_SCENE)
 		return
@@ -971,6 +980,8 @@ func _clear_expression_selection() -> void:
 
 
 func _finish_battle(victory: bool) -> void:
+	if battle_finished:
+		return
 	battle_finished = true
 	is_retention_phase = false
 	GameState.set("is_in_combat", false)
@@ -981,11 +992,44 @@ func _finish_battle(victory: bool) -> void:
 	for child in hand.get_children():
 		child.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	if victory:
-		_set_message("VICTORY · Void Wisp defeated! Return to the Main Menu.", Color("#80E6C0"))
+		if _prepare_battle_rewards():
+			end_turn_button.text = "CLAIM REWARDS"
+			_set_message("VICTORY · Void Wisp defeated! Choose a card or skip the card reward.", Color("#80E6C0"))
+		else:
+			end_turn_button.text = "RETURN TO MENU"
+			_set_message("VICTORY · Rewards could not be generated. Return to the Main Menu.", Color("#F3D77B"))
 	else:
 		_set_message("DEFEAT · You have fallen. Return to the Main Menu.", Color("#F08B8B"))
 
 
+func _prepare_battle_rewards() -> bool:
+	var reward_data := REWARD_DATA_BY_ENEMY_RANK.get(GameState.current_enemy_rank) as BattleRewardDataScript
+	if reward_data == null:
+		push_error("No battle reward configuration exists for enemy rank: %s." % GameState.current_enemy_rank)
+		return false
+	var rng := RandomNumberGenerator.new()
+	rng.randomize()
+	var reward_generator := BattleRewardGeneratorScript.new()
+	var generated_rewards: Dictionary = reward_generator.generate(
+		reward_data,
+		CARD_DATABASE,
+		selected_character.character_id,
+		rng
+	)
+	if not bool(generated_rewards.get("success", false)):
+		push_error("Could not generate battle rewards: %s" % generated_rewards.get("error", "Unknown error."))
+		return false
+	if not GameState.prepare_battle_reward(
+		int(generated_rewards["gold"]),
+		generated_rewards["cards"]
+	):
+		return false
+	return true
+
+
 func _on_leave_battle_pressed() -> void:
 	GameState.set("is_in_combat", false)
+	if GameState.has_pending_card_reward:
+		SceneManager.change_scene_to(BATTLE_REWARD_SCENE)
+		return
 	SceneManager.change_scene_to(MAIN_MENU_SCENE)

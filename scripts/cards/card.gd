@@ -27,6 +27,11 @@ func set_card_data(data: CardData) -> void:
 		_update_card_style()
 
 
+func set_selected(selected: bool) -> void:
+	is_selected = selected
+	_update_card_style()
+
+
 func _update_card_display() -> void:
 	if card_data == null:
 		card_name_label.text = "Unknown Card"
@@ -34,8 +39,8 @@ func _update_card_display() -> void:
 		card_description_label.text = ""
 		return
 
-	card_name_label.text = card_data.card_name
-	card_description_label.text = card_data.description
+	card_name_label.text = "%s +" % card_data.card_name if card_data.is_upgraded else card_data.card_name
+	card_description_label.text = card_data.get_display_description()
 
 	if card_data.card_type == CardData.CardType.NUMBER:
 		card_value_label.text = str(card_data.number_value)

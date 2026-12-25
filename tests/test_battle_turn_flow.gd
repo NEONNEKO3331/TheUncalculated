@@ -148,6 +148,12 @@ func _test_battle_victory() -> void:
 	_assert(not bool(game_state.get("is_in_combat")), "Victory should clear combat state.")
 	var message_label := battle.get("message_label") as Label
 	_assert(message_label.text.contains("VICTORY"), "Victory should be clearly shown in the battle UI.")
+	var end_turn_button := battle.get("end_turn_button") as Button
+	_assert(end_turn_button.text == "CLAIM REWARDS", "Victory should offer the reward screen.")
+	_assert(bool(game_state.get("has_pending_card_reward")), "Victory should create pending card choices.")
+	var reward_cards: Array = game_state.get("pending_reward_cards")
+	_assert(reward_cards.size() == 3, "Victory should offer three distinct card choices.")
+	_assert(int(game_state.get("gold")) >= 8 and int(game_state.get("gold")) <= 12, "Victory should grant normal Gold.")
 	battle.queue_free()
 	await get_tree().process_frame
 
