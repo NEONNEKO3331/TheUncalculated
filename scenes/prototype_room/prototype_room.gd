@@ -1,5 +1,7 @@
 extends Control
 
+const CharacterDataScript = preload("res://scripts/characters/character_data.gd")
+
 
 func _ready() -> void:
     _build_interface()
@@ -32,7 +34,7 @@ func _build_interface() -> void:
 
     # Description
     var description := Label.new()
-    description.text = "Task 01 is working!\n\nYour mathematical adventure begins here."
+    description.text = "Your chosen character is ready.\n\nYour mathematical adventure begins here."
     description.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
     description.add_theme_font_size_override("font_size", 18)
     description.add_theme_color_override("font_color", Color("#D0C5E8"))
@@ -50,6 +52,23 @@ func _build_interface() -> void:
     player_info.add_theme_font_size_override("font_size", 18)
     player_info.add_theme_color_override("font_color", Color("#80E6C0"))
     container.add_child(player_info)
+
+    var selected_character: CharacterDataScript = GameState.get("selected_character")
+    var starting_deck: Array = GameState.get("starting_deck")
+    var character_info := Label.new()
+    if selected_character != null:
+        character_info.text = "%s — %s\nAbility: %s\nStarting deck: %d cards" % [
+            selected_character.character_name,
+            selected_character.character_title,
+            selected_character.ability_name,
+            starting_deck.size()
+        ]
+    else:
+        character_info.text = "No character selected"
+    character_info.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+    character_info.add_theme_font_size_override("font_size", 16)
+    character_info.add_theme_color_override("font_color", Color("#F3D77B"))
+    container.add_child(character_info)
 
     # Back button
     var back_button := Button.new()

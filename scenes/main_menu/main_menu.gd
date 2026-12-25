@@ -1,7 +1,7 @@
 extends Control
 
 
-const PROTOTYPE_SCENE: String = "res://scenes/prototype_room/prototype_room.tscn"
+const CHARACTER_SELECTION_SCENE: String = "res://scenes/character_selection/character_selection.tscn"
 
 
 func _ready() -> void:
@@ -85,8 +85,7 @@ func _build_main_menu() -> void:
 
 
 func _on_new_game_pressed() -> void:
-    GameState.start_new_run()
-    SceneManager.change_scene_to(PROTOTYPE_SCENE)
+    SceneManager.change_scene_to(CHARACTER_SELECTION_SCENE)
 
 
 func _on_quit_pressed() -> void:

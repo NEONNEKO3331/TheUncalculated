@@ -1,5 +1,7 @@
 extends Node
 
+const CharacterDataScript = preload("res://scripts/characters/character_data.gd")
+
 # Player data
 var player_hp: int = 80
 var max_player_hp: int = 80
@@ -15,8 +17,16 @@ var current_floor: int = 1
 # Game status
 var is_in_combat: bool = false
 
+# Character selection and run setup
+var selected_character: CharacterDataScript
+var starting_deck: Array[CardData] = []
 
-func start_new_run() -> void:
+
+func start_new_run(character: CharacterDataScript = null) -> void:
+    selected_character = character
+    max_player_hp = character.max_hp if character != null else 80
+    max_energy = character.max_energy if character != null else 3
+    starting_deck = character.starting_deck.duplicate() if character != null else []
     player_hp = max_player_hp
     energy = max_energy
     gold = 0
