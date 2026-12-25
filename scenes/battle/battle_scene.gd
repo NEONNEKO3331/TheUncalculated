@@ -2,6 +2,7 @@ extends Control
 
 const MAIN_MENU_SCENE: String = "res://scenes/main_menu/main_menu.tscn"
 const CARD_SCENE: PackedScene = preload("res://scenes/cards/card.tscn")
+const CombatResolverScript = preload("res://scripts/combat/combat_resolver.gd")
 const ExpressionEvaluatorScript = preload("res://scripts/combat/expression_evaluator.gd")
 const CharacterDataScript = preload("res://scripts/characters/character_data.gd")
 const BattleBackgroundScript = preload("res://scripts/ui/battle_background.gd")
@@ -10,13 +11,19 @@ const ENEMY_NAME: String = "VOID WISP"
 const ENEMY_MAX_HP: int = 50
 
 var selected_character: CharacterDataScript
+var combat_resolver: CombatResolverScript
+var enemy_hp: int = ENEMY_MAX_HP
+var player_actor_panel: PanelContainer
+var enemy_actor_panel: PanelContainer
 var player_hp_bar: ProgressBar
 var player_hp_label: Label
 var enemy_hp_bar: ProgressBar
 var enemy_hp_label: Label
 var energy_label: Label
+var shield_label: Label
 var message_label: Label
 var expression_label: Label
+var play_expression_button: Button
 var hand: CardHand
 var selected_cards: Array[GameCard] = []
 var expression_cards: Array[CardData] = []
@@ -36,9 +43,12 @@ func _ready() -> void:
 		return
 
 	GameState.set("is_in_combat", true)
+	combat_resolver = CombatResolverScript.new()
+	enemy_hp = ENEMY_MAX_HP
 	_build_interface()
 	_populate_hand(starting_deck)
 	_update_player_status()
+	_update_expression_display()
 
 
 func _build_interface() -> void:
@@ -95,14 +105,15 @@ func _build_battlefield() -> Control:
 	battlefield.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	battlefield.add_theme_constant_override("separation", 18)
 
-	battlefield.add_child(_build_actor_panel(
+	player_actor_panel = _build_actor_panel(
 		selected_character.character_name,
 		selected_character.character_title,
 		selected_character.portrait_symbol,
 		selected_character.portrait_color,
 		selected_character.accent_color,
 		true
-	))
+	)
+	battlefield.add_child(player_actor_panel)
 
 	var center := VBoxContainer.new()
 	center.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -125,14 +136,15 @@ func _build_battlefield() -> Control:
 	center.add_child(encounter_label)
 	battlefield.add_child(center)
 
-	battlefield.add_child(_build_actor_panel(
+	enemy_actor_panel = _build_actor_panel(
 		ENEMY_NAME,
 		"Unstable cosmic anomaly",
 		"?",
 		Color("#24193D"),
 		Color("#C29AFF"),
 		false
-	))
+	)
+	battlefield.add_child(enemy_actor_panel)
 	return battlefield
 
 
@@ -262,6 +274,11 @@ func _build_hand_panel() -> PanelContainer:
 	evaluate_button.pressed.connect(_on_evaluate_expression_pressed)
 	expression_row.add_child(evaluate_button)
 
+	play_expression_button = Button.new()
+	play_expression_button.text = "PLAY · 1 ENERGY"
+	play_expression_button.pressed.connect(_on_play_expression_pressed)
+	expression_row.add_child(play_expression_button)
+
 	var scroll := ScrollContainer.new()
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
@@ -287,6 +304,12 @@ func _build_footer() -> Control:
 	energy_label.add_theme_font_size_override("font_size", 17)
 	energy_label.add_theme_color_override("font_color", Color("#83E4D1"))
 	footer.add_child(energy_label)
+
+	shield_label = Label.new()
+	shield_label.custom_minimum_size.x = 110
+	shield_label.add_theme_font_size_override("font_size", 15)
+	shield_label.add_theme_color_override("font_color", Color("#83E4D1"))
+	footer.add_child(shield_label)
 
 	message_label = Label.new()
 	message_label.text = "Select or reorder cards. Combat actions are coming in later tasks."
@@ -354,10 +377,11 @@ func _update_player_status() -> void:
 	var current_energy := int(GameState.get("energy"))
 	var max_energy := int(GameState.get("max_energy"))
 	energy_label.text = "ENERGY  %d / %d" % [current_energy, max_energy]
+	shield_label.text = "SHIELD  %d" % int(GameState.get("player_shield"))
 
 	enemy_hp_bar.max_value = ENEMY_MAX_HP
-	enemy_hp_bar.value = ENEMY_MAX_HP
-	enemy_hp_label.text = "%d / %d HP" % [ENEMY_MAX_HP, ENEMY_MAX_HP]
+	enemy_hp_bar.value = enemy_hp
+	enemy_hp_label.text = "%d / %d HP" % [enemy_hp, ENEMY_MAX_HP]
 
 
 func _style_progress_bar(progress_bar: ProgressBar, fill_color: Color) -> void:
@@ -399,14 +423,20 @@ func _on_card_clicked(card: GameCard) -> void:
 func _update_expression_display() -> void:
 	if expression_cards.is_empty():
 		expression_label.text = "Expression: —"
+		play_expression_button.disabled = true
 		_set_message("Click cards in order to build an expression.", Color("#C8BDE2"))
 		return
 
 	expression_label.text = "Expression: %s" % _format_expression()
 
 	var evaluation := ExpressionEvaluatorScript.evaluate(expression_cards)
+	var has_energy := int(GameState.get("energy")) >= CombatResolverScript.EXPRESSION_ENERGY_COST
+	play_expression_button.disabled = not evaluation["valid"] or not has_energy or enemy_hp <= 0
 	if evaluation["valid"]:
-		_set_message("Valid expression. Press EVALUATE to see the result.", Color("#80E6C0"))
+		if not has_energy:
+			_set_message("Not enough Energy to play an expression.", Color("#F08B8B"))
+		else:
+			_set_message("Valid expression. Evaluate it or play it for 1 Energy.", Color("#80E6C0"))
 	elif expression_cards.size() < 3:
 		_set_message("Incomplete: %s" % evaluation["error"], Color("#F3D77B"))
 	else:
@@ -423,7 +453,71 @@ func _on_evaluate_expression_pressed() -> void:
 		_format_expression(),
 		evaluation["value"]
 	]
-	_set_message("Result: %d. Combat resolution is implemented in Task 06." % evaluation["value"], Color("#80E6C0"))
+	_set_message("Result: %d. Play the expression to attack for 1 Energy." % evaluation["value"], Color("#80E6C0"))
+
+
+func _on_play_expression_pressed() -> void:
+	var evaluation := ExpressionEvaluatorScript.evaluate(expression_cards)
+	if not evaluation["valid"]:
+		_set_message("Invalid expression: %s" % evaluation["error"], Color("#F08B8B"))
+		return
+
+	var operators: Array[String] = []
+	for card in expression_cards:
+		if card.card_type == CardData.CardType.OPERATOR:
+			operators.append(card.operator_symbol)
+
+	var current_energy := int(GameState.get("energy"))
+	var outcome: Dictionary = combat_resolver.resolve_expression(
+		int(evaluation["value"]),
+		operators,
+		current_energy
+	)
+	if not outcome["success"]:
+		_set_message(outcome["error"], Color("#F08B8B"))
+		return
+
+	var expression_text := _format_expression()
+	var expression_result := int(evaluation["value"])
+	GameState.set("energy", outcome["energy_remaining"])
+	GameState.set(
+		"player_shield",
+		int(GameState.get("player_shield")) + int(outcome["shield_gained"])
+	)
+	var damage := int(outcome["damage"])
+	enemy_hp = maxi(enemy_hp - damage, 0)
+	_update_player_status()
+	_play_combat_animations(damage)
+
+	expression_label.text = "Expression: %s = %d" % [expression_text, expression_result]
+	var feedback := "Damage %d · Shield +%d" % [damage, int(outcome["shield_gained"])]
+	var combo_effects: Array[String] = outcome["combo_effects"]
+	for combo_effect in combo_effects:
+		feedback += " · " + combo_effect
+	if enemy_hp == 0:
+		feedback += " · Void Wisp defeated; battle end flow is Task 07."
+	_set_message(feedback, Color("#80E6C0"))
+
+	_consume_selected_cards()
+	play_expression_button.disabled = true
+
+
+func _play_combat_animations(damage: int) -> void:
+	var player_tween := create_tween()
+	player_tween.tween_property(player_actor_panel, "scale", Vector2(1.05, 1.05), 0.08)
+	player_tween.tween_property(player_actor_panel, "scale", Vector2.ONE, 0.12)
+
+	if damage > 0:
+		var enemy_tween := create_tween()
+		enemy_tween.tween_property(enemy_actor_panel, "modulate", Color("#FFAAAA"), 0.08)
+		enemy_tween.tween_property(enemy_actor_panel, "modulate", Color.WHITE, 0.18)
+
+
+func _consume_selected_cards() -> void:
+	for card in selected_cards:
+		card.queue_free()
+	selected_cards.clear()
+	expression_cards.clear()
 
 
 func _on_clear_expression_pressed() -> void:

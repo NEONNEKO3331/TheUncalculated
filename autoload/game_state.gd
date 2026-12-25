@@ -9,6 +9,7 @@ var max_player_hp: int = 80
 # Combat data
 var energy: int = 3
 var max_energy: int = 3
+var player_shield: int = 0
 
 # Run data
 var gold: int = 0
@@ -29,6 +30,7 @@ func start_new_run(character: CharacterDataScript = null) -> void:
     starting_deck = character.starting_deck.duplicate() if character != null else []
     player_hp = max_player_hp
     energy = max_energy
+    player_shield = 0
     gold = 0
     current_floor = 1
     is_in_combat = false
