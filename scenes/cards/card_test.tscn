@@ -1,0 +1,72 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scenes/cards/card_test.gd" id="1_test"]
+[ext_resource type="Script" path="res://scripts/cards/card_hand.gd" id="2_hand"]
+
+[node name="CardTest" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("1_test")
+
+[node name="Background" type="ColorRect" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+color = Color(0.09, 0.06, 0.16, 1)
+
+[node name="MainMargin" type="MarginContainer" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = 28.0
+offset_top = 28.0
+offset_right = -28.0
+offset_bottom = -28.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_constants/margin_left = 8
+theme_override_constants/margin_top = 8
+theme_override_constants/margin_right = 8
+theme_override_constants/margin_bottom = 8
+
+[node name="MainVBox" type="VBoxContainer" parent="MainMargin"]
+layout_mode = 2
+theme_override_constants/separation = 24
+
+[node name="Title" type="Label" parent="MainMargin/MainVBox"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 30
+theme_override_colors/font_color = Color(0.95, 0.84, 0.48, 1)
+text = "CARD SYSTEM TEST"
+horizontal_alignment = 1
+
+[node name="Instructions" type="Label" parent="MainMargin/MainVBox"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 15
+theme_override_colors/font_color = Color(0.82, 0.77, 0.9, 1)
+text = "Hover to preview • Click to select • Drag cards to reorder in the hand"
+horizontal_alignment = 1
+
+[node name="HandPanel" type="PanelContainer" parent="MainMargin/MainVBox"]
+layout_mode = 2
+size_flags_vertical = 3
+
+[node name="Hand" type="HBoxContainer" parent="MainMargin/MainVBox/HandPanel"]
+layout_mode = 2
+theme_override_constants/separation = 12
+alignment = 1
+script = ExtResource("2_hand")
+
+[node name="BackButton" type="Button" parent="MainMargin/MainVBox"]
+layout_mode = 2
+size_flags_horizontal = 4
+text = "BACK TO MAIN MENU"

@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="CardData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/cards/card_data.gd" id="1_data"]
+
+[resource]
+script = ExtResource("1_data")
+card_id = "number_5"
+card_name = "Number 5"
+card_type = 0
+description = "A basic number card."
+number_value = 5
+operator_symbol = ""
+energy_cost = 0

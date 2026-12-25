@@ -1,0 +1,92 @@
+extends PanelContainer
+class_name GameCard
+
+signal card_clicked(card: GameCard)
+
+@export var card_data: CardData
+
+@onready var card_name_label: Label = $MarginContainer/VBoxContainer/CardName
+@onready var card_value_label: Label = $MarginContainer/VBoxContainer/CardValue
+@onready var card_description_label: Label = $MarginContainer/VBoxContainer/CardDescription
+
+var is_selected: bool = false
+var is_hovered: bool = false
+
+
+func _ready() -> void:
+	mouse_entered.connect(_on_mouse_entered)
+	mouse_exited.connect(_on_mouse_exited)
+	_update_card_display()
+	_update_card_style()
+
+
+func set_card_data(data: CardData) -> void:
+	card_data = data
+	if is_node_ready():
+		_update_card_display()
+		_update_card_style()
+
+
+func _update_card_display() -> void:
+	if card_data == null:
+		card_name_label.text = "Unknown Card"
+		card_value_label.text = "?"
+		card_description_label.text = ""
+		return
+
+	card_name_label.text = card_data.card_name
+	card_description_label.text = card_data.description
+
+	if card_data.card_type == CardData.CardType.NUMBER:
+		card_value_label.text = str(card_data.number_value)
+	else:
+		card_value_label.text = card_data.operator_symbol
+
+
+func _gui_input(event: InputEvent) -> void:
+	if event is InputEventMouseButton:
+		if event.button_index == MOUSE_BUTTON_LEFT and event.pressed:
+			is_selected = not is_selected
+			card_clicked.emit(self)
+			_update_card_style()
+
+
+func _get_drag_data(_at_position: Vector2) -> Variant:
+	if card_data == null:
+		return null
+
+	var preview := duplicate() as Control
+	preview.modulate = Color(1, 1, 1, 0.8)
+	set_drag_preview(preview)
+	return self
+
+
+func _on_mouse_entered() -> void:
+	is_hovered = true
+	_update_card_style()
+
+
+func _on_mouse_exited() -> void:
+	is_hovered = false
+	_update_card_style()
+
+
+func _update_card_style() -> void:
+	var style := StyleBoxFlat.new()
+
+	if is_selected:
+		style.bg_color = Color("#55447D")
+		style.border_color = Color("#F3D77B")
+	elif card_data != null and card_data.card_type == CardData.CardType.OPERATOR:
+		style.bg_color = Color("#203C4B")
+		style.border_color = Color("#83E4D1")
+	else:
+		style.bg_color = Color("#292044")
+		style.border_color = Color("#7965A5")
+
+	style.set_border_width_all(3 if is_selected else 2)
+	style.set_corner_radius_all(10)
+	add_theme_stylebox_override("panel", style)
+
+	scale = Vector2(1.06, 1.06) if is_hovered else Vector2.ONE
+	z_index = 10 if is_hovered else 0
