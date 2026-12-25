@@ -4,12 +4,21 @@ const MAIN_MENU_SCENE: String = "res://scenes/main_menu/main_menu.tscn"
 const CARD_SCENE: PackedScene = preload("res://scenes/cards/card.tscn")
 const CombatResolverScript = preload("res://scripts/combat/combat_resolver.gd")
 const TurnManagerScript = preload("res://scripts/combat/turn_manager.gd")
+const StatusEffectManagerScript = preload("res://scripts/combat/status_effect_manager.gd")
 const ExpressionEvaluatorScript = preload("res://scripts/combat/expression_evaluator.gd")
 const CharacterDataScript = preload("res://scripts/characters/character_data.gd")
 const BattleBackgroundScript = preload("res://scripts/ui/battle_background.gd")
+
+enum EnemyIntent {
+	ATTACK,
+	APPLY_WEAK
+}
+
 const STARTING_HAND_SIZE: int = 5
 const MAX_HAND_SIZE: int = 10
 const MAX_RETAINED_CARDS: int = 2
+const ENEMY_WEAK_INTERVAL: int = 3
+const ENEMY_WEAK_DURATION: int = 2
 const ENEMY_NAME: String = "VOID WISP"
 const ENEMY_MAX_HP: int = 50
 const ENEMY_MIN_ATTACK: int = 5
@@ -18,8 +27,12 @@ const ENEMY_MAX_ATTACK: int = 8
 var selected_character: CharacterDataScript
 var combat_resolver: CombatResolverScript
 var turn_manager: TurnManagerScript
+var player_status_manager: StatusEffectManagerScript
+var enemy_status_manager: StatusEffectManagerScript
 var enemy_hp: int = ENEMY_MAX_HP
 var enemy_intent_damage: int = 0
+var enemy_turn_count: int = 0
+var enemy_intent_type: EnemyIntent = EnemyIntent.ATTACK
 var turn_number: int = 1
 var is_retention_phase: bool = false
 var battle_finished: bool = false
@@ -27,8 +40,10 @@ var player_actor_panel: PanelContainer
 var enemy_actor_panel: PanelContainer
 var player_hp_bar: ProgressBar
 var player_hp_label: Label
+var player_status_label: Label
 var enemy_hp_bar: ProgressBar
 var enemy_hp_label: Label
+var enemy_status_label: Label
 var enemy_intent_label: Label
 var energy_label: Label
 var shield_label: Label
@@ -61,18 +76,24 @@ func _ready() -> void:
 	GameState.set("is_in_combat", true)
 	combat_resolver = CombatResolverScript.new()
 	turn_manager = TurnManagerScript.new()
+	player_status_manager = StatusEffectManagerScript.new()
+	enemy_status_manager = StatusEffectManagerScript.new()
 	enemy_hp = ENEMY_MAX_HP
 	if not turn_manager.initialize(starting_deck):
 		push_error("Battle Scene could not initialize the selected character's deck.")
 		SceneManager.change_scene_to(MAIN_MENU_SCENE)
 		return
-	enemy_intent_damage = randi_range(ENEMY_MIN_ATTACK, ENEMY_MAX_ATTACK)
+	var has_playable_expression := _draw_until_playable_expression()
+	_prepare_enemy_intent()
 	GameState.reset_energy()
 	_build_interface()
 	_rebuild_hand_display()
 	_update_player_status()
 	_update_expression_display()
-	_set_message("Player Turn 1 · Build expressions or end your turn.", Color("#C8BDE2"))
+	if has_playable_expression:
+		_set_message("Player Turn 1 · Build expressions or end your turn.", Color("#C8BDE2"))
+	else:
+		_set_message("No valid expression can be formed from this deck.", Color("#F08B8B"))
 
 
 func _build_interface() -> void:
@@ -83,9 +104,9 @@ func _build_interface() -> void:
 	var margin := MarginContainer.new()
 	margin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	margin.add_theme_constant_override("margin_left", 28)
-	margin.add_theme_constant_override("margin_top", 20)
+	margin.add_theme_constant_override("margin_top", 18)
 	margin.add_theme_constant_override("margin_right", 28)
-	margin.add_theme_constant_override("margin_bottom", 20)
+	margin.add_theme_constant_override("margin_bottom", 18)
 	add_child(margin)
 
 	var layout := VBoxContainer.new()
@@ -197,7 +218,7 @@ func _build_actor_panel(
 
 	var content := VBoxContainer.new()
 	content.alignment = BoxContainer.ALIGNMENT_CENTER
-	content.add_theme_constant_override("separation", 8)
+	content.add_theme_constant_override("separation", 6)
 	margin.add_child(content)
 
 	var portrait := PanelContainer.new()
@@ -241,6 +262,14 @@ func _build_actor_panel(
 	hp_label.add_theme_color_override("font_color", Color("#E7E0F4"))
 	content.add_child(hp_label)
 
+	var status_label := Label.new()
+	status_label.custom_minimum_size.y = 22
+	status_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	status_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	status_label.add_theme_font_size_override("font_size", 12)
+	status_label.add_theme_color_override("font_color", Color("#C8BDE2"))
+	content.add_child(status_label)
+
 	var intent_label: Label
 	if not is_player:
 		intent_label = Label.new()
@@ -252,16 +281,18 @@ func _build_actor_panel(
 	if is_player:
 		player_hp_bar = hp_bar
 		player_hp_label = hp_label
+		player_status_label = status_label
 	else:
 		enemy_hp_bar = hp_bar
 		enemy_hp_label = hp_label
+		enemy_status_label = status_label
 		enemy_intent_label = intent_label
 	return panel
 
 
 func _build_hand_panel() -> PanelContainer:
 	var panel := PanelContainer.new()
-	panel.custom_minimum_size.y = 290
+	panel.custom_minimum_size.y = 280
 	panel.add_theme_stylebox_override(
 		"panel",
 		_make_panel_style(Color("#17152A"), Color("#453D61"), 2)
@@ -389,6 +420,7 @@ func _update_player_status() -> void:
 	player_hp_bar.max_value = max_hp
 	player_hp_bar.value = current_hp
 	player_hp_label.text = "%d / %d HP" % [current_hp, max_hp]
+	player_status_label.text = player_status_manager.get_display_text()
 
 	var current_energy := int(GameState.get("energy"))
 	var max_energy := int(GameState.get("max_energy"))
@@ -399,7 +431,13 @@ func _update_player_status() -> void:
 	enemy_hp_bar.max_value = ENEMY_MAX_HP
 	enemy_hp_bar.value = enemy_hp
 	enemy_hp_label.text = "%d / %d HP" % [enemy_hp, ENEMY_MAX_HP]
-	enemy_intent_label.text = "INTENT · ATTACK %d" % enemy_intent_damage
+	enemy_status_label.text = enemy_status_manager.get_display_text()
+	if enemy_status_manager.has_effect(StatusEffectManagerScript.Effect.FREEZE):
+		enemy_intent_label.text = "FROZEN · ACTION SKIPPED"
+	elif enemy_intent_type == EnemyIntent.APPLY_WEAK:
+		enemy_intent_label.text = "INTENT · APPLY WEAK %dT" % ENEMY_WEAK_DURATION
+	else:
+		enemy_intent_label.text = "INTENT · ATTACK %d" % enemy_intent_damage
 
 
 func _update_pile_display() -> void:
@@ -533,7 +571,8 @@ func _on_play_expression_pressed() -> void:
 		"player_shield",
 		int(GameState.get("player_shield")) + int(outcome["shield_gained"])
 	)
-	var damage := int(outcome["damage"])
+	var damage := player_status_manager.modify_outgoing_damage(int(outcome["damage"]))
+	damage = enemy_status_manager.modify_incoming_damage(damage)
 	enemy_hp = maxi(enemy_hp - damage, 0)
 	_update_player_status()
 	_play_combat_animations(damage)
@@ -543,6 +582,10 @@ func _on_play_expression_pressed() -> void:
 	var combo_effects: Array[String] = outcome["combo_effects"]
 	for combo_effect in combo_effects:
 		feedback += " · " + combo_effect
+	if player_status_manager.has_effect(StatusEffectManagerScript.Effect.WEAK):
+		feedback += " · Weak reduced your damage"
+	if enemy_status_manager.has_effect(StatusEffectManagerScript.Effect.VULNERABLE):
+		feedback += " · Vulnerable increased enemy damage taken"
 	_set_message(feedback, Color("#80E6C0"))
 
 	_consume_selected_cards()
@@ -674,23 +717,66 @@ func _finish_player_turn() -> void:
 	clear_expression_button.disabled = false
 	evaluate_expression_button.disabled = false
 	_rebuild_hand_display()
+	_process_player_turn_end()
+	if battle_finished:
+		return
 	_perform_enemy_turn()
 	if battle_finished:
 		return
 	_begin_player_turn()
 
 
-func _perform_enemy_turn() -> void:
-	var current_shield := int(GameState.get("player_shield"))
-	var incoming: Dictionary = combat_resolver.resolve_incoming_damage(
-		enemy_intent_damage,
-		current_shield
-	)
-	var absorbed_damage := int(incoming["shield_absorbed"])
-	var hp_damage := int(incoming["hp_damage"])
-	GameState.set("player_shield", int(incoming["shield_remaining"]))
-	GameState.call("take_damage", hp_damage)
+func _process_player_turn_end() -> void:
+	var burn_damage := player_status_manager.process_turn_end()
+	if burn_damage > 0:
+		GameState.call("take_damage", burn_damage)
 	_update_player_status()
+	if int(GameState.get("player_hp")) <= 0:
+		_finish_battle(false)
+	elif burn_damage > 0:
+		_set_message("Burn deals %d damage at the end of your turn." % burn_damage, Color("#F08B8B"))
+
+
+func _perform_enemy_turn() -> void:
+	var poison_damage := enemy_status_manager.process_turn_start()
+	enemy_hp = maxi(enemy_hp - poison_damage, 0)
+	if enemy_hp == 0:
+		_update_player_status()
+		_finish_battle(true)
+		return
+
+	var current_shield := int(GameState.get("player_shield"))
+	var absorbed_damage := 0
+	var hp_damage := 0
+	var resolved_attack_damage := 0
+	var action_feedback: String
+	if enemy_status_manager.consume_freeze():
+		action_feedback = "Void Wisp is Frozen; its action is skipped."
+	elif enemy_intent_type == EnemyIntent.APPLY_WEAK:
+		if not player_status_manager.apply_effect(
+			StatusEffectManagerScript.Effect.WEAK,
+			1,
+			ENEMY_WEAK_DURATION
+		):
+			push_error("Void Wisp could not apply Weak to the player.")
+			return
+		action_feedback = "Void Wisp applies Weak for %d turns." % ENEMY_WEAK_DURATION
+	else:
+		resolved_attack_damage = enemy_status_manager.modify_outgoing_damage(enemy_intent_damage)
+		resolved_attack_damage = player_status_manager.modify_incoming_damage(resolved_attack_damage)
+		var incoming: Dictionary = combat_resolver.resolve_incoming_damage(
+			resolved_attack_damage,
+			current_shield
+		)
+		absorbed_damage = int(incoming["shield_absorbed"])
+		hp_damage = int(incoming["hp_damage"])
+		GameState.set("player_shield", int(incoming["shield_remaining"]))
+		GameState.call("take_damage", hp_damage)
+		action_feedback = "Void Wisp attacks for %d · Shield blocks %d · HP -%d" % [
+			resolved_attack_damage,
+			absorbed_damage,
+			hp_damage
+		]
 
 	var enemy_tween := create_tween()
 	enemy_tween.tween_property(enemy_actor_panel, "scale", Vector2(1.05, 1.05), 0.08)
@@ -700,18 +786,19 @@ func _perform_enemy_turn() -> void:
 		player_tween.tween_property(player_actor_panel, "modulate", Color("#FFAAAA"), 0.08)
 		player_tween.tween_property(player_actor_panel, "modulate", Color.WHITE, 0.18)
 
+	enemy_turn_count += 1
+	var burn_damage := enemy_status_manager.process_turn_end()
+	enemy_hp = maxi(enemy_hp - burn_damage, 0)
+	_update_player_status()
 	if int(GameState.get("player_hp")) <= 0:
 		_finish_battle(false)
 		return
-
-	_set_message(
-		"Void Wisp attacks for %d · Shield blocks %d · HP -%d" % [
-			enemy_intent_damage,
-			absorbed_damage,
-			hp_damage
-		],
-		Color("#F08B8B") if hp_damage > 0 else Color("#83E4D1")
-	)
+	if enemy_hp == 0:
+		_finish_battle(true)
+		return
+	if burn_damage > 0:
+		action_feedback += " · Burn deals %d damage" % burn_damage
+	_set_message(action_feedback, Color("#F08B8B") if hp_damage > 0 else Color("#83E4D1"))
 
 
 func _begin_player_turn() -> void:
@@ -719,12 +806,47 @@ func _begin_player_turn() -> void:
 	GameState.set("player_shield", 0)
 	GameState.reset_energy()
 	combat_resolver.reset_combo_chain()
+	var poison_damage := player_status_manager.process_turn_start()
+	if poison_damage > 0:
+		GameState.call("take_damage", poison_damage)
+		_update_player_status()
+	if int(GameState.get("player_hp")) <= 0:
+		_finish_battle(false)
+		return
 	turn_manager.draw_to_hand(STARTING_HAND_SIZE, MAX_HAND_SIZE)
-	enemy_intent_damage = randi_range(ENEMY_MIN_ATTACK, ENEMY_MAX_ATTACK)
+	var has_playable_expression := _draw_until_playable_expression()
+	_prepare_enemy_intent()
 	_rebuild_hand_display()
 	_update_player_status()
 	_update_expression_display()
-	_set_message("Player Turn %d · Energy restored · Drawn to five cards." % turn_number, Color("#C8BDE2"))
+	var turn_message := "Player Turn %d · Energy restored · Drawn to five cards." % turn_number
+	if poison_damage > 0:
+		turn_message += " Poison deals %d damage." % poison_damage
+	if not has_playable_expression:
+		turn_message = "No valid expression can be formed from this deck."
+	_set_message(turn_message, Color("#F08B8B") if poison_damage > 0 else Color("#C8BDE2"))
+
+
+func _draw_until_playable_expression() -> bool:
+	while not ExpressionEvaluatorScript.can_form_expression(turn_manager.hand):
+		if turn_manager.hand.size() >= MAX_HAND_SIZE:
+			return false
+		var next_hand_size := turn_manager.hand.size() + 1
+		if turn_manager.draw_to_hand(next_hand_size, MAX_HAND_SIZE) == 0:
+			return false
+	return true
+
+
+func _prepare_enemy_intent() -> void:
+	if enemy_status_manager != null and enemy_status_manager.has_effect(
+		StatusEffectManagerScript.Effect.FREEZE
+	):
+		enemy_intent_type = EnemyIntent.ATTACK
+	elif (enemy_turn_count + 1) % ENEMY_WEAK_INTERVAL == 0:
+		enemy_intent_type = EnemyIntent.APPLY_WEAK
+	else:
+		enemy_intent_type = EnemyIntent.ATTACK
+	enemy_intent_damage = randi_range(ENEMY_MIN_ATTACK, ENEMY_MAX_ATTACK)
 
 
 func _clear_expression_selection() -> void:

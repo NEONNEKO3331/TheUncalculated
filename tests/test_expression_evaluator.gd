@@ -17,6 +17,7 @@ func _initialize() -> void:
 	_test_invalid_card_order()
 	_test_unsupported_operator()
 	_test_expression_size_limit()
+	_test_hand_can_form_expression()
 
 	if failure_count == 0:
 		print("Expression evaluator tests passed.")
@@ -112,6 +113,29 @@ func _test_expression_size_limit() -> void:
 	)
 
 
+func _test_hand_can_form_expression() -> void:
+	_assert_can_form(
+		[_number(2), _number(3), _operator("+")],
+		true,
+		"A hand with two numbers and an operator should be playable."
+	)
+	_assert_can_form(
+		[_number(2), _number(2), _operator("+")],
+		true,
+		"Two copies of the same card resource should count as separate cards."
+	)
+	_assert_can_form(
+		[_number(2), _number(3), _number(4)],
+		false,
+		"A hand containing only numbers should not be playable."
+	)
+	_assert_can_form(
+		[_number(2), _number(3), _operator("/")],
+		false,
+		"A hand with no valid integer division should not count as playable."
+	)
+
+
 func _assert_result(cards: Array[CardDataScript], expected: int, test_name: String) -> void:
 	var result: Dictionary = ExpressionEvaluatorScript.evaluate(cards)
 	if not result["valid"] or result["value"] != expected:
@@ -122,6 +146,11 @@ func _assert_invalid(cards: Array[CardDataScript], expected_error: String) -> vo
 	var result: Dictionary = ExpressionEvaluatorScript.evaluate(cards)
 	if result["valid"] or result["error"] != expected_error:
 		_fail("Expected error '%s', got %s" % [expected_error, str(result)])
+
+
+func _assert_can_form(cards: Array[CardDataScript], expected: bool, test_name: String) -> void:
+	if ExpressionEvaluatorScript.can_form_expression(cards) != expected:
+		_fail(test_name)
 
 
 func _number(value: int) -> CardDataScript:

@@ -2,6 +2,8 @@ extends Node
 
 const BattleScene = preload("res://scenes/battle/battle_scene.tscn")
 const CharacterDataScript = preload("res://scripts/characters/character_data.gd")
+const TurnManagerScript = preload("res://scripts/combat/turn_manager.gd")
+const ExpressionEvaluatorScript = preload("res://scripts/combat/expression_evaluator.gd")
 const STARTING_CHARACTER = preload("res://resources/characters/cthugha_girl.tres")
 const NUMBER_CARD = preload("res://resources/cards/number_1.tres")
 const OPERATOR_CARD = preload("res://resources/cards/operator_add.tres")
@@ -14,11 +16,39 @@ func _ready() -> void:
 
 
 func _run_tests() -> void:
+	await _test_unplayable_hand_draws_until_expression_available()
 	await _test_player_turn_and_defeat()
 	await _test_battle_victory()
 	if failure_count == 0:
 		print("Battle turn flow tests passed.")
 	get_tree().quit(failure_count)
+
+
+func _test_unplayable_hand_draws_until_expression_available() -> void:
+	var game_state := get_node("/root/GameState")
+	game_state.start_new_run(STARTING_CHARACTER)
+	var battle := BattleScene.instantiate() as Control
+	get_tree().root.add_child(battle)
+	await get_tree().process_frame
+
+	var turn_manager := battle.get("turn_manager") as TurnManagerScript
+	turn_manager.hand.clear()
+	for _index in range(5):
+		turn_manager.hand.append(NUMBER_CARD)
+	turn_manager.draw_pile.clear()
+	turn_manager.draw_pile.append(OPERATOR_CARD)
+
+	var has_playable_expression := bool(battle.call("_draw_until_playable_expression"))
+	battle.call("_rebuild_hand_display")
+	var hand := battle.get("hand") as CardHand
+	_assert(has_playable_expression, "The battle should draw until the hand can form an expression.")
+	_assert(hand.get_child_count() == 6, "An operator should be drawn when the initial hand has only numbers.")
+	_assert(
+		ExpressionEvaluatorScript.can_form_expression(turn_manager.hand),
+		"The refilled hand should contain a valid expression."
+	)
+	battle.queue_free()
+	await get_tree().process_frame
 
 
 func _test_player_turn_and_defeat() -> void:
@@ -30,7 +60,15 @@ func _test_player_turn_and_defeat() -> void:
 	await get_tree().process_frame
 
 	var hand := battle.get("hand") as CardHand
-	_assert(hand.get_child_count() == 5, "Combat should start with five drawn cards.")
+	_assert(
+		hand.get_child_count() >= 5 and hand.get_child_count() <= 10,
+		"Combat should draw at least five cards without exceeding the hand limit."
+	)
+	var turn_manager := battle.get("turn_manager") as TurnManagerScript
+	_assert(
+		ExpressionEvaluatorScript.can_form_expression(turn_manager.hand),
+		"The initial hand should contain a valid expression."
+	)
 	_assert(
 		int(battle.get("enemy_intent_damage")) >= 5
 		and int(battle.get("enemy_intent_damage")) <= 8,
@@ -53,7 +91,10 @@ func _test_player_turn_and_defeat() -> void:
 	battle.call("_on_end_turn_pressed")
 	_assert(not bool(battle.get("is_retention_phase")), "Confirming retention should finish the turn.")
 	_assert(int(battle.get("turn_number")) == 2, "A surviving enemy turn should start the next player turn.")
-	_assert(hand.get_child_count() == 5, "The next player turn should draw to five cards.")
+	_assert(
+		hand.get_child_count() >= 5 and hand.get_child_count() <= 10,
+		"The next player turn should draw to five cards and ensure an expression is available."
+	)
 	_assert(int(game_state.get("energy")) == int(game_state.get("max_energy")), "Energy should recover.")
 	_assert(int(game_state.get("player_shield")) == 0, "Remaining Shield should clear at the next turn.")
 	_assert(int(game_state.get("player_hp")) >= 76, "Shield should absorb the enemy attack.")

@@ -53,6 +53,29 @@ static func evaluate(cards: Array[CardData]) -> Dictionary:
 	}
 
 
+static func can_form_expression(cards: Array[CardData]) -> bool:
+	for first_index in range(cards.size()):
+		var first_card := cards[first_index]
+		if first_card == null or first_card.card_type != CardData.CardType.NUMBER:
+			continue
+		for operator_index in range(cards.size()):
+			var operator_card := cards[operator_index]
+			if operator_card == null or operator_card.card_type != CardData.CardType.OPERATOR:
+				continue
+			for second_index in range(cards.size()):
+				var second_card := cards[second_index]
+				if (
+					second_card == null
+					or second_index == first_index
+					or second_card.card_type != CardData.CardType.NUMBER
+				):
+					continue
+				var candidate: Array[CardData] = [first_card, operator_card, second_card]
+				if evaluate(candidate)["valid"]:
+					return true
+	return false
+
+
 static func _validate(cards: Array[CardData]) -> String:
 	if cards.size() < 3:
 		return "An expression needs at least two numbers and one operator."
