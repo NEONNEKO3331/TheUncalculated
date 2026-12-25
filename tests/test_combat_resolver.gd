@@ -14,6 +14,8 @@ func _initialize() -> void:
 	_test_perfect_calculation()
 	_test_operator_master_requires_disjoint_sets()
 	_test_triple_combo()
+	_test_combo_chain_reset()
+	_test_incoming_damage_and_shield()
 
 	if failure_count == 0:
 		print("Combat resolver tests passed.")
@@ -90,6 +92,27 @@ func _test_triple_combo() -> void:
 	_assert(outcome["shield_gained"] == 5, "Triple Combo should grant five Shield.")
 	_assert(outcome["combo_effects"].has("Triple Combo"), "Triple Combo should be reported.")
 	_assert(resolver.consecutive_expression_count == 0, "The combo chain should reset after Triple Combo.")
+
+
+func _test_combo_chain_reset() -> void:
+	var resolver := CombatResolverScript.new() as CombatResolverScript
+	resolver.resolve_expression(8, ["+"], 3)
+	resolver.reset_combo_chain()
+	var outcome := resolver.resolve_expression(8, ["+"], 3)
+	_assert(not outcome["combo_effects"].has("Perfect Calculation"), "A new turn should clear combo history.")
+	_assert(resolver.consecutive_expression_count == 1, "A new turn should restart the combo count.")
+
+
+func _test_incoming_damage_and_shield() -> void:
+	var resolver := CombatResolverScript.new() as CombatResolverScript
+	var partial_block: Dictionary = resolver.resolve_incoming_damage(7, 3)
+	_assert(partial_block["hp_damage"] == 4, "Shield should absorb incoming damage before HP.")
+	_assert(partial_block["shield_absorbed"] == 3, "The incoming attack should consume available Shield.")
+	_assert(partial_block["shield_remaining"] == 0, "Spent Shield should not remain.")
+
+	var full_block: Dictionary = resolver.resolve_incoming_damage(5, 8)
+	_assert(full_block["hp_damage"] == 0, "Sufficient Shield should fully block the attack.")
+	_assert(full_block["shield_remaining"] == 3, "Unspent Shield should remain until the next player turn.")
 
 
 func _assert(condition: bool, message: String) -> void:

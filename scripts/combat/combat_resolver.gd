@@ -16,6 +16,24 @@ var previous_operators: Array[String] = []
 var consecutive_expression_count: int = 0
 
 
+func reset_combo_chain() -> void:
+	has_previous_result = false
+	previous_result = 0
+	previous_operators.clear()
+	consecutive_expression_count = 0
+
+
+func resolve_incoming_damage(amount: int, current_shield: int) -> Dictionary:
+	var attack_damage := maxi(amount, 0)
+	var available_shield := maxi(current_shield, 0)
+	var shield_absorbed := mini(attack_damage, available_shield)
+	return {
+		"hp_damage": attack_damage - shield_absorbed,
+		"shield_absorbed": shield_absorbed,
+		"shield_remaining": available_shield - shield_absorbed
+	}
+
+
 func resolve_expression(
 	expression_result: int,
 	operators: Array[String],

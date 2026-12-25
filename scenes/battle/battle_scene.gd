@@ -3,29 +3,45 @@ extends Control
 const MAIN_MENU_SCENE: String = "res://scenes/main_menu/main_menu.tscn"
 const CARD_SCENE: PackedScene = preload("res://scenes/cards/card.tscn")
 const CombatResolverScript = preload("res://scripts/combat/combat_resolver.gd")
+const TurnManagerScript = preload("res://scripts/combat/turn_manager.gd")
 const ExpressionEvaluatorScript = preload("res://scripts/combat/expression_evaluator.gd")
 const CharacterDataScript = preload("res://scripts/characters/character_data.gd")
 const BattleBackgroundScript = preload("res://scripts/ui/battle_background.gd")
 const STARTING_HAND_SIZE: int = 5
+const MAX_HAND_SIZE: int = 10
+const MAX_RETAINED_CARDS: int = 2
 const ENEMY_NAME: String = "VOID WISP"
 const ENEMY_MAX_HP: int = 50
+const ENEMY_MIN_ATTACK: int = 5
+const ENEMY_MAX_ATTACK: int = 8
 
 var selected_character: CharacterDataScript
 var combat_resolver: CombatResolverScript
+var turn_manager: TurnManagerScript
 var enemy_hp: int = ENEMY_MAX_HP
+var enemy_intent_damage: int = 0
+var turn_number: int = 1
+var is_retention_phase: bool = false
+var battle_finished: bool = false
 var player_actor_panel: PanelContainer
 var enemy_actor_panel: PanelContainer
 var player_hp_bar: ProgressBar
 var player_hp_label: Label
 var enemy_hp_bar: ProgressBar
 var enemy_hp_label: Label
+var enemy_intent_label: Label
 var energy_label: Label
 var shield_label: Label
+var deck_label: Label
 var message_label: Label
 var expression_label: Label
 var play_expression_button: Button
+var clear_expression_button: Button
+var evaluate_expression_button: Button
+var end_turn_button: Button
 var hand: CardHand
 var selected_cards: Array[GameCard] = []
+var retained_cards: Array[GameCard] = []
 var expression_cards: Array[CardData] = []
 
 
@@ -44,11 +60,19 @@ func _ready() -> void:
 
 	GameState.set("is_in_combat", true)
 	combat_resolver = CombatResolverScript.new()
+	turn_manager = TurnManagerScript.new()
 	enemy_hp = ENEMY_MAX_HP
+	if not turn_manager.initialize(starting_deck):
+		push_error("Battle Scene could not initialize the selected character's deck.")
+		SceneManager.change_scene_to(MAIN_MENU_SCENE)
+		return
+	enemy_intent_damage = randi_range(ENEMY_MIN_ATTACK, ENEMY_MAX_ATTACK)
+	GameState.reset_energy()
 	_build_interface()
-	_populate_hand(starting_deck)
+	_rebuild_hand_display()
 	_update_player_status()
 	_update_expression_display()
+	_set_message("Player Turn 1 · Build expressions or end your turn.", Color("#C8BDE2"))
 
 
 func _build_interface() -> void:
@@ -217,12 +241,21 @@ func _build_actor_panel(
 	hp_label.add_theme_color_override("font_color", Color("#E7E0F4"))
 	content.add_child(hp_label)
 
+	var intent_label: Label
+	if not is_player:
+		intent_label = Label.new()
+		intent_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		intent_label.add_theme_font_size_override("font_size", 15)
+		intent_label.add_theme_color_override("font_color", Color("#F3D77B"))
+		content.add_child(intent_label)
+
 	if is_player:
 		player_hp_bar = hp_bar
 		player_hp_label = hp_label
 	else:
 		enemy_hp_bar = hp_bar
 		enemy_hp_label = hp_label
+		enemy_intent_label = intent_label
 	return panel
 
 
@@ -264,15 +297,15 @@ func _build_hand_panel() -> PanelContainer:
 	expression_label.add_theme_color_override("font_color", Color("#E7E0F4"))
 	expression_row.add_child(expression_label)
 
-	var clear_button := Button.new()
-	clear_button.text = "CLEAR"
-	clear_button.pressed.connect(_on_clear_expression_pressed)
-	expression_row.add_child(clear_button)
+	clear_expression_button = Button.new()
+	clear_expression_button.text = "CLEAR"
+	clear_expression_button.pressed.connect(_on_clear_expression_pressed)
+	expression_row.add_child(clear_expression_button)
 
-	var evaluate_button := Button.new()
-	evaluate_button.text = "EVALUATE"
-	evaluate_button.pressed.connect(_on_evaluate_expression_pressed)
-	expression_row.add_child(evaluate_button)
+	evaluate_expression_button = Button.new()
+	evaluate_expression_button.text = "EVALUATE"
+	evaluate_expression_button.pressed.connect(_on_evaluate_expression_pressed)
+	expression_row.add_child(evaluate_expression_button)
 
 	play_expression_button = Button.new()
 	play_expression_button.text = "PLAY · 1 ENERGY"
@@ -311,8 +344,13 @@ func _build_footer() -> Control:
 	shield_label.add_theme_color_override("font_color", Color("#83E4D1"))
 	footer.add_child(shield_label)
 
+	deck_label = Label.new()
+	deck_label.custom_minimum_size.x = 155
+	deck_label.add_theme_font_size_override("font_size", 14)
+	deck_label.add_theme_color_override("font_color", Color("#C8BDE2"))
+	footer.add_child(deck_label)
+
 	message_label = Label.new()
-	message_label.text = "Select or reorder cards. Combat actions are coming in later tasks."
 	message_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	message_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	message_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -320,7 +358,7 @@ func _build_footer() -> Control:
 	message_label.add_theme_color_override("font_color", Color("#C8BDE2"))
 	footer.add_child(message_label)
 
-	var end_turn_button := Button.new()
+	end_turn_button = Button.new()
 	end_turn_button.text = "END TURN"
 	end_turn_button.custom_minimum_size = Vector2(170, 44)
 	end_turn_button.add_theme_font_size_override("font_size", 17)
@@ -329,42 +367,20 @@ func _build_footer() -> Control:
 	return footer
 
 
-func _populate_hand(starting_deck: Array) -> void:
-	var hand_data: Array[CardData] = []
-	var number_cards: Array[CardData] = []
-	var operator_cards: Array[CardData] = []
-	for item in starting_deck:
-		var card_data := item as CardData
-		if card_data == null:
-			push_error("The selected character's starter deck contains an invalid card resource.")
-			return
-		if card_data.card_type == CardData.CardType.NUMBER and number_cards.size() < 3:
-			number_cards.append(card_data)
+func _rebuild_hand_display() -> void:
+	selected_cards.clear()
+	retained_cards.clear()
+	expression_cards.clear()
+	for child in hand.get_children():
+		hand.remove_child(child)
+		child.queue_free()
 
-	for preferred_symbol in ["+", "×", "-", "/", "÷", "*"]:
-		for item in starting_deck:
-			var card_data := item as CardData
-			if (
-				card_data != null
-				and card_data.card_type == CardData.CardType.OPERATOR
-				and card_data.operator_symbol == preferred_symbol
-			):
-				operator_cards.append(card_data)
-				break
-		if operator_cards.size() == 2:
-			break
-
-	hand_data.append_array(number_cards)
-	hand_data.append_array(operator_cards)
-	if hand_data.size() != STARTING_HAND_SIZE:
-		push_error("The preview hand requires three number cards and two operator cards.")
-		return
-
-	for card_data in hand_data:
+	for card_data in turn_manager.hand:
 		var card := CARD_SCENE.instantiate() as GameCard
 		hand.add_child(card)
 		card.set_card_data(card_data)
 		card.card_clicked.connect(_on_card_clicked)
+	_update_pile_display()
 
 
 func _update_player_status() -> void:
@@ -378,10 +394,21 @@ func _update_player_status() -> void:
 	var max_energy := int(GameState.get("max_energy"))
 	energy_label.text = "ENERGY  %d / %d" % [current_energy, max_energy]
 	shield_label.text = "SHIELD  %d" % int(GameState.get("player_shield"))
+	_update_pile_display()
 
 	enemy_hp_bar.max_value = ENEMY_MAX_HP
 	enemy_hp_bar.value = enemy_hp
 	enemy_hp_label.text = "%d / %d HP" % [enemy_hp, ENEMY_MAX_HP]
+	enemy_intent_label.text = "INTENT · ATTACK %d" % enemy_intent_damage
+
+
+func _update_pile_display() -> void:
+	if deck_label == null or turn_manager == null:
+		return
+	deck_label.text = "DRAW %d  ·  DISCARD %d" % [
+		turn_manager.draw_pile.size(),
+		turn_manager.discard_pile.size()
+	]
 
 
 func _style_progress_bar(progress_bar: ProgressBar, fill_color: Color) -> void:
@@ -407,6 +434,11 @@ func _make_panel_style(background: Color, border: Color, border_width: int) -> S
 func _on_card_clicked(card: GameCard) -> void:
 	if card.card_data == null:
 		return
+	if battle_finished:
+		return
+	if is_retention_phase:
+		_toggle_retained_card(card)
+		return
 
 	if card.is_selected:
 		selected_cards.append(card)
@@ -421,6 +453,8 @@ func _on_card_clicked(card: GameCard) -> void:
 
 
 func _update_expression_display() -> void:
+	if is_retention_phase or battle_finished:
+		return
 	if expression_cards.is_empty():
 		expression_label.text = "Expression: —"
 		play_expression_button.disabled = true
@@ -444,6 +478,8 @@ func _update_expression_display() -> void:
 
 
 func _on_evaluate_expression_pressed() -> void:
+	if is_retention_phase or battle_finished:
+		return
 	var evaluation := ExpressionEvaluatorScript.evaluate(expression_cards)
 	if not evaluation["valid"]:
 		_set_message("Invalid expression: %s" % evaluation["error"], Color("#F08B8B"))
@@ -457,6 +493,8 @@ func _on_evaluate_expression_pressed() -> void:
 
 
 func _on_play_expression_pressed() -> void:
+	if is_retention_phase or battle_finished:
+		return
 	var evaluation := ExpressionEvaluatorScript.evaluate(expression_cards)
 	if not evaluation["valid"]:
 		_set_message("Invalid expression: %s" % evaluation["error"], Color("#F08B8B"))
@@ -477,6 +515,17 @@ func _on_play_expression_pressed() -> void:
 		_set_message(outcome["error"], Color("#F08B8B"))
 		return
 
+	var used_indices: Array[int] = []
+	for card in selected_cards:
+		var card_index := hand.get_children().find(card)
+		if card_index < 0:
+			push_error("A selected card is missing from the hand.")
+			return
+		used_indices.append(card_index)
+	if not turn_manager.discard_hand_indices(used_indices):
+		push_error("The selected cards could not be moved to the discard pile.")
+		return
+
 	var expression_text := _format_expression()
 	var expression_result := int(evaluation["value"])
 	GameState.set("energy", outcome["energy_remaining"])
@@ -494,12 +543,13 @@ func _on_play_expression_pressed() -> void:
 	var combo_effects: Array[String] = outcome["combo_effects"]
 	for combo_effect in combo_effects:
 		feedback += " · " + combo_effect
-	if enemy_hp == 0:
-		feedback += " · Void Wisp defeated; battle end flow is Task 07."
 	_set_message(feedback, Color("#80E6C0"))
 
 	_consume_selected_cards()
+	_update_pile_display()
 	play_expression_button.disabled = true
+	if enemy_hp == 0:
+		_finish_battle(true)
 
 
 func _play_combat_animations(damage: int) -> void:
@@ -545,12 +595,160 @@ func _set_message(text: String, color: Color) -> void:
 
 
 func _on_card_dropped(card: GameCard) -> void:
+	var current_order: Array[CardData] = []
+	for child in hand.get_children():
+		var hand_card := child as GameCard
+		if hand_card == null or hand_card.card_data == null:
+			push_error("The hand contains an invalid card after reordering.")
+			return
+		current_order.append(hand_card.card_data)
+	if not turn_manager.set_hand_order(current_order):
+		push_error("The reordered hand could not be synchronized with the draw pile.")
+
 	var card_name := card.card_data.card_name if card.card_data != null else "Unknown Card"
 	_set_message("Reordered: %s" % card_name, Color("#C8BDE2"))
 
 
 func _on_end_turn_pressed() -> void:
-	message_label.text = "Turn and enemy actions will be implemented in Task 07."
+	if battle_finished:
+		_on_leave_battle_pressed()
+		return
+	if not is_retention_phase:
+		_begin_retention_phase()
+		return
+	_finish_player_turn()
+
+
+func _begin_retention_phase() -> void:
+	_clear_expression_selection()
+	is_retention_phase = true
+	retained_cards.clear()
+	end_turn_button.text = "CONFIRM TURN"
+	clear_expression_button.disabled = true
+	evaluate_expression_button.disabled = true
+	play_expression_button.disabled = true
+	expression_label.text = "Keep up to 2 cards for your next turn."
+	_set_message("Click up to two cards to keep, then confirm the turn.", Color("#F3D77B"))
+
+
+func _toggle_retained_card(card: GameCard) -> void:
+	if card.is_selected:
+		if retained_cards.size() >= MAX_RETAINED_CARDS:
+			card.is_selected = false
+			card._update_card_style()
+			_set_message("You can keep no more than two cards.", Color("#F08B8B"))
+			return
+		retained_cards.append(card)
+	else:
+		var retained_index := retained_cards.find(card)
+		if retained_index >= 0:
+			retained_cards.remove_at(retained_index)
+	var names := PackedStringArray()
+	for retained_card in retained_cards:
+		names.append(retained_card.card_data.card_name)
+	var retained_summary := ", ".join(names) if not names.is_empty() else "none"
+	_set_message(
+		"Keeping %d / %d cards: %s" % [
+			retained_cards.size(),
+			MAX_RETAINED_CARDS,
+			retained_summary
+		],
+		Color("#C8BDE2")
+	)
+
+
+func _finish_player_turn() -> void:
+	var retained_indices: Array[int] = []
+	for retained_card in retained_cards:
+		var card_index := hand.get_children().find(retained_card)
+		if card_index < 0:
+			push_error("A retained card is missing from the hand.")
+			return
+		retained_indices.append(card_index)
+	if not turn_manager.end_player_turn(retained_indices, MAX_RETAINED_CARDS):
+		_set_message("Could not retain these cards. Please choose up to two cards again.", Color("#F08B8B"))
+		return
+
+	is_retention_phase = false
+	end_turn_button.text = "END TURN"
+	clear_expression_button.disabled = false
+	evaluate_expression_button.disabled = false
+	_rebuild_hand_display()
+	_perform_enemy_turn()
+	if battle_finished:
+		return
+	_begin_player_turn()
+
+
+func _perform_enemy_turn() -> void:
+	var current_shield := int(GameState.get("player_shield"))
+	var incoming: Dictionary = combat_resolver.resolve_incoming_damage(
+		enemy_intent_damage,
+		current_shield
+	)
+	var absorbed_damage := int(incoming["shield_absorbed"])
+	var hp_damage := int(incoming["hp_damage"])
+	GameState.set("player_shield", int(incoming["shield_remaining"]))
+	GameState.call("take_damage", hp_damage)
+	_update_player_status()
+
+	var enemy_tween := create_tween()
+	enemy_tween.tween_property(enemy_actor_panel, "scale", Vector2(1.05, 1.05), 0.08)
+	enemy_tween.tween_property(enemy_actor_panel, "scale", Vector2.ONE, 0.12)
+	if hp_damage > 0:
+		var player_tween := create_tween()
+		player_tween.tween_property(player_actor_panel, "modulate", Color("#FFAAAA"), 0.08)
+		player_tween.tween_property(player_actor_panel, "modulate", Color.WHITE, 0.18)
+
+	if int(GameState.get("player_hp")) <= 0:
+		_finish_battle(false)
+		return
+
+	_set_message(
+		"Void Wisp attacks for %d · Shield blocks %d · HP -%d" % [
+			enemy_intent_damage,
+			absorbed_damage,
+			hp_damage
+		],
+		Color("#F08B8B") if hp_damage > 0 else Color("#83E4D1")
+	)
+
+
+func _begin_player_turn() -> void:
+	turn_number += 1
+	GameState.set("player_shield", 0)
+	GameState.reset_energy()
+	combat_resolver.reset_combo_chain()
+	turn_manager.draw_to_hand(STARTING_HAND_SIZE, MAX_HAND_SIZE)
+	enemy_intent_damage = randi_range(ENEMY_MIN_ATTACK, ENEMY_MAX_ATTACK)
+	_rebuild_hand_display()
+	_update_player_status()
+	_update_expression_display()
+	_set_message("Player Turn %d · Energy restored · Drawn to five cards." % turn_number, Color("#C8BDE2"))
+
+
+func _clear_expression_selection() -> void:
+	for card in selected_cards:
+		card.is_selected = false
+		card._update_card_style()
+	selected_cards.clear()
+	expression_cards.clear()
+
+
+func _finish_battle(victory: bool) -> void:
+	battle_finished = true
+	is_retention_phase = false
+	GameState.set("is_in_combat", false)
+	end_turn_button.text = "RETURN TO MENU"
+	clear_expression_button.disabled = true
+	evaluate_expression_button.disabled = true
+	play_expression_button.disabled = true
+	for child in hand.get_children():
+		child.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	if victory:
+		_set_message("VICTORY · Void Wisp defeated! Return to the Main Menu.", Color("#80E6C0"))
+	else:
+		_set_message("DEFEAT · You have fallen. Return to the Main Menu.", Color("#F08B8B"))
 
 
 func _on_leave_battle_pressed() -> void:
