@@ -4,6 +4,7 @@ const BattleRewardScene = preload("res://scenes/rewards/battle_reward_scene.tscn
 const BattleRewardDataScript = preload("res://scripts/rewards/battle_reward_data.gd")
 const BattleRewardGeneratorScript = preload("res://scripts/rewards/battle_reward_generator.gd")
 const CardDataScript = preload("res://scripts/cards/card_data.gd")
+const MapNodeDataScript = preload("res://scripts/roguelike/map_node_data.gd")
 const CARD_DATABASE = preload("res://resources/cards/card_database.tres")
 const NORMAL_REWARD = preload("res://resources/rewards/normal_battle_reward.tres")
 const ELITE_REWARD = preload("res://resources/rewards/elite_battle_reward.tres")
@@ -128,7 +129,36 @@ func _test_claim_skip_and_reward_screen() -> void:
 	_assert(game_state.run_deck.size() == deck_size_before_skip, "Skipping should not add a card.")
 	_assert(game_state.gold == int(generated["gold"]) + 8, "Skipping should keep the Gold reward.")
 	_assert(not game_state.has_pending_card_reward, "Skipping should clear the pending reward.")
+	_test_map_reward_completion(game_state, offers, true)
+	_test_map_reward_completion(game_state, offers, false)
 	game_state.start_new_run(CTHUGHA_CHARACTER)
+
+
+func _test_map_reward_completion(
+	game_state: Node,
+	offers: Array,
+	claim_card: bool
+) -> void:
+	game_state.start_new_run(CTHUGHA_CHARACTER)
+	_assert(game_state.begin_map_run(505), "A new run should create a map before testing battle rewards.")
+	var starting_nodes: Array = game_state.map_run.get_available_nodes()
+	var battle_node = starting_nodes[0] as MapNodeDataScript
+	_assert(
+		battle_node.node_type == MapNodeDataScript.NodeType.NORMAL_BATTLE,
+		"The starting map nodes should be normal battles."
+	)
+	_assert(game_state.select_map_node(battle_node.node_id), "A starting battle node should be selectable.")
+	_assert(game_state.prepare_battle_reward(8, offers), "A map battle should prepare its reward.")
+
+	if claim_card:
+		_assert(game_state.claim_battle_reward_card(0), "Claiming a map battle reward should succeed.")
+	else:
+		_assert(game_state.skip_battle_card_reward(), "Skipping a map battle reward should succeed.")
+	_assert(battle_node.is_completed, "Claiming or skipping should complete the active battle map node.")
+	_assert(
+		not game_state.map_run.get_available_nodes().is_empty(),
+		"Completing a battle reward should unlock the next map choices."
+	)
 
 
 func _assert_card_pool(cards: Array, character_id: String, minimum_rarity: int, maximum_rarity: int) -> void:

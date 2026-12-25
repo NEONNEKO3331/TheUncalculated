@@ -7,6 +7,7 @@ const ExpressionEvaluatorScript = preload("res://scripts/combat/expression_evalu
 const CARD_DATABASE = preload("res://resources/cards/card_database.tres")
 const CTHUGHA_CHARACTER = preload("res://resources/characters/cthugha_girl.tres")
 const CTHULHU_CHARACTER = preload("res://resources/characters/cthulhu_girl.tres")
+const EPIC_RARITY_ID: int = 3
 
 var failure_count: int = 0
 
@@ -25,7 +26,7 @@ func _initialize() -> void:
 func _test_database_resource() -> void:
 	var database := CARD_DATABASE as CardDatabaseScript
 	_assert(database.validate(), "The card database resource should be valid.")
-	_assert(database.cards.size() == 19, "The database should include all current card resources.")
+	_assert(database.cards.size() == 20, "The database should include all current card resources.")
 	_assert(
 		database.get_cards_by_rarity(CardDataScript.Rarity.COMMON).size() == 12,
 		"Common cards should include the starter cards and four skill cards."
@@ -36,6 +37,9 @@ func _test_database_resource() -> void:
 	)
 	_assert(database.get_cards_by_rarity(CardDataScript.Rarity.SPECIAL).size() == 1,
 		"The database should include one special card."
+	)
+	_assert(database.get_cards_by_rarity(EPIC_RARITY_ID).size() == 1,
+		"The database should include one Epic card for the shop pool."
 	)
 
 
@@ -96,6 +100,24 @@ func _test_rare_card_content() -> void:
 		doubled_result["valid"] and doubled_result["value"] == 20,
 		"The special card should double the evaluated expression result."
 	)
+	var triple_result := database.get_card_by_id("epic_triple_result")
+	_assert(
+		triple_result != null and triple_result.rarity == EPIC_RARITY_ID,
+		"The Epic Triple Result modifier should be discoverable in the Epic rarity pool."
+	)
+	if triple_result == null:
+		return
+	var tripled_expression: Array[CardDataScript] = [
+		database.get_card_by_id("number_1"),
+		database.get_card_by_id("operator_add"),
+		database.get_card_by_id("number_2"),
+		triple_result
+	]
+	var tripled_result: Dictionary = ExpressionEvaluatorScript.evaluate(tripled_expression)
+	_assert(
+		tripled_result["valid"] and tripled_result["value"] == 9,
+		"The Epic modifier should triple the evaluated expression result."
+	)
 
 
 func _test_character_skill_pools() -> void:
@@ -151,7 +173,7 @@ func _make_card(card_id: String, rarity: int) -> CardDataScript:
 	var card := CardDataScript.new() as CardDataScript
 	card.card_id = card_id
 	card.card_name = card_id
-	card.rarity = rarity
+	card.set("rarity", rarity)
 	return card
 
 

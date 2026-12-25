@@ -1,7 +1,9 @@
 extends Control
 
 const CARD_SCENE: PackedScene = preload("res://scenes/cards/card.tscn")
+const MAP_SCENE: String = "res://scenes/map/map_scene.tscn"
 const PROTOTYPE_ROOM_SCENE: String = "res://scenes/prototype_room/prototype_room.tscn"
+const CARD_REMOVAL_COST: int = 50
 
 var deck_cards: HBoxContainer
 var deck_summary_label: Label
@@ -44,7 +46,7 @@ func _build_interface() -> void:
 	layout.add_child(title)
 
 	var instructions := Label.new()
-	instructions.text = "Upgrade or remove cards. Keep at least five cards and one valid expression."
+	instructions.text = "Upgrade cards for free or remove a card for %d Gold. Keep the deck playable." % CARD_REMOVAL_COST
 	instructions.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	instructions.add_theme_font_size_override("font_size", 15)
 	instructions.add_theme_color_override("font_color", Color("#C8BDE2"))
@@ -152,17 +154,27 @@ func _update_selection_state() -> void:
 	upgrade_button.disabled = not can_upgrade
 	var can_remove := (
 		selected_index >= 0
+		and GameState.gold >= CARD_REMOVAL_COST
 		and GameState.can_remove_run_deck_card(selected_index)
 	)
 	remove_button.disabled = not can_remove
 	if selected_card == null:
 		message_label.text = "Select a card to view its available actions."
 	elif can_upgrade and can_remove:
-		message_label.text = "%s can be upgraded or removed." % selected_card.card_data.card_name
+		message_label.text = "%s can be upgraded or removed for %d Gold." % [
+			selected_card.card_data.card_name,
+			CARD_REMOVAL_COST
+		]
 	elif can_upgrade:
-		message_label.text = "%s can be upgraded, but removing it would violate deck rules." % selected_card.card_data.card_name
+		message_label.text = "%s can be upgraded; removal needs %d Gold and a playable deck." % [
+			selected_card.card_data.card_name,
+			CARD_REMOVAL_COST
+		]
 	elif can_remove:
-		message_label.text = "%s cannot be upgraded, but can be removed." % selected_card.card_data.card_name
+		message_label.text = "%s can be removed for %d Gold." % [
+			selected_card.card_data.card_name,
+			CARD_REMOVAL_COST
+		]
 	else:
 		message_label.text = "Keep at least five cards and one valid expression."
 
@@ -184,14 +196,20 @@ func _on_remove_pressed() -> void:
 	if selected_index < 0:
 		return
 	var removed_card_name := selected_card.card_data.card_name
-	if not GameState.remove_run_deck_card(selected_index):
+	if not GameState.remove_run_deck_card_for_gold(selected_index, CARD_REMOVAL_COST):
 		_rebuild_cards()
-		message_label.text = "Removing this card would make the deck too small or unplayable."
+		message_label.text = "Removal needs %d Gold and must leave at least five playable cards." % CARD_REMOVAL_COST
 		return
 
 	_rebuild_cards()
-	message_label.text = "%s removed from the run deck." % removed_card_name
+	message_label.text = "%s removed for %d Gold." % [removed_card_name, CARD_REMOVAL_COST]
 
 
 func _on_done_pressed() -> void:
+	if GameState.map_run != null:
+		if not GameState.complete_active_map_node():
+			push_error("The deck management map node could not be completed.")
+			return
+		SceneManager.change_scene_to(MAP_SCENE)
+		return
 	SceneManager.change_scene_to(PROTOTYPE_ROOM_SCENE)

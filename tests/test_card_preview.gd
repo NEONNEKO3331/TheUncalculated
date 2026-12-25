@@ -21,7 +21,7 @@ func _run_test() -> void:
 	var hand := preview.get_node(
 		"MainMargin/MainVBox/HandPanel/HandScroll/Hand"
 	) as CardHand
-	_assert(hand.get_child_count() == 19, "The preview should display every card in the database.")
+	_assert(hand.get_child_count() == 20, "The preview should display every card in the database.")
 	_assert(
 		hand_scroll.get_h_scroll_bar().max_value > hand_scroll.get_h_scroll_bar().page,
 		"The preview hand should have a horizontal scroll range."

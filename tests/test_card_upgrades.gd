@@ -12,6 +12,7 @@ const NUMBER_FOUR_CARD = preload("res://resources/cards/number_4.tres")
 const NUMBER_FIVE_CARD = preload("res://resources/cards/number_5.tres")
 const OPERATOR_CARD = preload("res://resources/cards/operator_add.tres")
 const DOUBLE_RESULT_CARD = preload("res://resources/cards/special_double_result.tres")
+const EPIC_TRIPLE_RESULT_CARD = preload("res://resources/cards/epic_triple_result.tres")
 const BURN_SKILL = preload("res://resources/cards/skill_cthugha_burn.tres")
 const VULNERABLE_SKILL = preload("res://resources/cards/skill_cthugha_vulnerable.tres")
 const SHIELD_SKILL = preload("res://resources/cards/skill_cthulhu_shield.tres")
@@ -112,6 +113,14 @@ func _test_upgraded_card_effects() -> void:
 	if upgraded_double != null:
 		_assert(upgraded_double.result_multiplier == 3, "Upgrading Double Result should increase its multiplier to three.")
 		_assert(upgraded_double.get_display_description().contains("3"), "The upgraded modifier description should show its new multiplier.")
+	var upgraded_triple: CardDataScript = EPIC_TRIPLE_RESULT_CARD.create_upgraded_copy()
+	_assert(upgraded_triple != null, "The Epic result modifier should be upgradeable.")
+	if upgraded_triple != null:
+		_assert(upgraded_triple.result_multiplier == 4, "Upgrading Triple Result should increase its multiplier to four.")
+		_assert(
+			EPIC_TRIPLE_RESULT_CARD.result_multiplier == 3,
+			"Upgrading Triple Result should leave the shared card unchanged."
+		)
 
 	var upgraded_burn: CardDataScript = BURN_SKILL.create_upgraded_copy()
 	_assert(upgraded_burn != null, "Burn should be upgradeable.")

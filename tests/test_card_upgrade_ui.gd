@@ -12,6 +12,7 @@ func _ready() -> void:
 
 func _run_tests() -> void:
 	GameState.start_new_run(CTHUGHA_CHARACTER)
+	GameState.add_gold(50)
 	var upgrade_screen := CardUpgradeScene.instantiate() as Control
 	get_tree().root.call_deferred("add_child", upgrade_screen)
 	await get_tree().process_frame
@@ -49,6 +50,7 @@ func _run_tests() -> void:
 	var removed_card: CardData = GameState.run_deck[9]
 	upgrade_screen.call("_on_remove_pressed")
 	_assert(GameState.run_deck.size() == 16, "Removing a card should shrink the run deck.")
+	_assert(GameState.gold == 0, "Removing a card should cost 50 Gold.")
 	_assert(not GameState.run_deck.has(removed_card), "The selected card should leave the run deck.")
 	_assert(deck_cards.get_child_count() == 16, "The screen should refresh after removing a card.")
 

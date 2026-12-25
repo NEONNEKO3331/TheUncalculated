@@ -1,6 +1,7 @@
 extends Control
 
 const CARD_SCENE: PackedScene = preload("res://scenes/cards/card.tscn")
+const MAP_SCENE: String = "res://scenes/map/map_scene.tscn"
 const PROTOTYPE_ROOM_SCENE: String = "res://scenes/prototype_room/prototype_room.tscn"
 
 var reward_cards: Array[GameCard] = []
@@ -101,11 +102,16 @@ func _on_claim_card_pressed() -> void:
 	if not GameState.claim_battle_reward_card(selected_card_index):
 		push_error("Could not add the selected reward card to the run deck.")
 		return
-	SceneManager.change_scene_to(PROTOTYPE_ROOM_SCENE)
+	_return_to_run()
 
 
 func _on_skip_card_pressed() -> void:
 	if not GameState.skip_battle_card_reward():
 		push_error("Could not skip the pending battle card reward.")
 		return
-	SceneManager.change_scene_to(PROTOTYPE_ROOM_SCENE)
+	_return_to_run()
+
+
+func _return_to_run() -> void:
+	var return_scene := MAP_SCENE if GameState.map_run != null else PROTOTYPE_ROOM_SCENE
+	SceneManager.change_scene_to(return_scene)

@@ -1,4 +1,4 @@
-[gd_resource type="Resource" script_class="CardDatabase" load_steps=22 format=3]
+[gd_resource type="Resource" script_class="CardDatabase" load_steps=23 format=3]
 
 [ext_resource type="Script" path="res://scripts/cards/card_database.gd" id="1_database"]
 [ext_resource type="Script" path="res://scripts/cards/card_data.gd" id="2_card_data"]
@@ -21,6 +21,7 @@
 [ext_resource type="Resource" path="res://resources/cards/skill_cthugha_vulnerable.tres" id="19_cthugha_vulnerable"]
 [ext_resource type="Resource" path="res://resources/cards/skill_cthulhu_shield.tres" id="20_cthulhu_shield"]
 [ext_resource type="Resource" path="res://resources/cards/skill_cthulhu_freeze.tres" id="21_cthulhu_freeze"]
+[ext_resource type="Resource" path="res://resources/cards/epic_triple_result.tres" id="22_triple_result"]
 
 [resource]
 script = ExtResource("1_database")
@@ -43,5 +44,6 @@ ExtResource("17_double_result"),
 ExtResource("18_cthugha_burn"),
 ExtResource("19_cthugha_vulnerable"),
 ExtResource("20_cthulhu_shield"),
-ExtResource("21_cthulhu_freeze")
+ExtResource("21_cthulhu_freeze"),
+ExtResource("22_triple_result")
 ])

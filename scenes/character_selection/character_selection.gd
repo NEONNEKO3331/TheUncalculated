@@ -1,7 +1,7 @@
 extends Control
 
 const MAIN_MENU_SCENE: String = "res://scenes/main_menu/main_menu.tscn"
-const PROTOTYPE_ROOM_SCENE: String = "res://scenes/prototype_room/prototype_room.tscn"
+const MAP_SCENE: String = "res://scenes/map/map_scene.tscn"
 const CharacterDataScript = preload("res://scripts/characters/character_data.gd")
 const CHARACTERS: Array = [
 	preload("res://resources/characters/cthugha_girl.tres"),
@@ -211,7 +211,10 @@ func _on_confirm_pressed() -> void:
 		return
 
 	GameState.start_new_run(selected_character)
-	SceneManager.change_scene_to(PROTOTYPE_ROOM_SCENE)
+	if not GameState.begin_map_run():
+		push_error("The adventure map could not be started.")
+		return
+	SceneManager.change_scene_to(MAP_SCENE)
 
 
 func _on_back_pressed() -> void:

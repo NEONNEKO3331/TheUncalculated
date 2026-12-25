@@ -11,7 +11,8 @@ enum CardType {
 enum Rarity {
 	COMMON,
 	RARE,
-	SPECIAL
+	SPECIAL,
+	EPIC
 }
 
 enum SkillEffect {

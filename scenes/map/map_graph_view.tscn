@@ -1,0 +1,6 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scenes/map/map_graph_view.gd" id="1_graph"]
+
+[node name="MapGraphView" type="Control"]
+script = ExtResource("1_graph")

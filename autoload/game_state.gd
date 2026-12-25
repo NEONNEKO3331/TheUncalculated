@@ -2,6 +2,9 @@ extends Node
 
 const CharacterDataScript = preload("res://scripts/characters/character_data.gd")
 const ExpressionEvaluatorScript = preload("res://scripts/combat/expression_evaluator.gd")
+const MapGeneratorScript = preload("res://scripts/roguelike/map_generator.gd")
+const MapNodeDataScript = preload("res://scripts/roguelike/map_node_data.gd")
+const MapRunDataScript = preload("res://scripts/roguelike/map_run_data.gd")
 const MINIMUM_RUN_DECK_SIZE: int = 5
 
 # Player data
@@ -20,6 +23,7 @@ var current_enemy_rank: String = "normal"
 var pending_reward_gold: int = 0
 var pending_reward_cards: Array[CardData] = []
 var has_pending_card_reward: bool = false
+var map_run: MapRunDataScript
 
 # Game status
 var is_in_combat: bool = false
@@ -44,7 +48,75 @@ func start_new_run(character: CharacterDataScript = null) -> void:
     current_floor = 1
     is_in_combat = false
     current_enemy_rank = "normal"
+    map_run = null
     _clear_pending_card_reward()
+
+
+func begin_map_run(seed_value: int = -1) -> bool:
+    if selected_character == null:
+        push_error("A character must be selected before generating a run map.")
+        return false
+    map_run = MapGeneratorScript.new().generate(seed_value)
+    if map_run == null or map_run.nodes.is_empty():
+        push_error("The roguelike map could not be generated.")
+        map_run = null
+        return false
+    return true
+
+
+func select_map_node(node_id: String) -> bool:
+    if map_run == null or not map_run.can_select_node(node_id):
+        return false
+    var map_node := map_run.get_node_by_id(node_id)
+    if map_node == null:
+        return false
+    map_node.is_visited = true
+    map_run.active_node_id = node_id
+    current_floor = map_node.floor_index + 1
+    match map_node.node_type:
+        MapNodeDataScript.NodeType.NORMAL_BATTLE:
+            current_enemy_rank = "normal"
+        MapNodeDataScript.NodeType.ELITE_BATTLE:
+            current_enemy_rank = "elite"
+        MapNodeDataScript.NodeType.BOSS:
+            current_enemy_rank = "boss"
+    return true
+
+
+func complete_active_map_node() -> bool:
+    return map_run != null and map_run.complete_active_node()
+
+
+func remove_run_deck_card_for_gold(index: int, cost: int) -> bool:
+    if cost <= 0 or gold < cost or not can_remove_run_deck_card(index):
+        return false
+    if not spend_gold(cost):
+        return false
+    if not remove_run_deck_card(index):
+        add_gold(cost)
+        push_error("The selected card could not be removed after charging Gold.")
+        return false
+    return true
+
+
+func buy_run_deck_card(card_data: CardData, cost: int) -> bool:
+    if card_data == null or cost <= 0 or gold < cost:
+        return false
+    var purchased_card := card_data.duplicate(true) as CardData
+    if purchased_card == null:
+        push_error("Could not create a per-run copy of the purchased card.")
+        return false
+    if not spend_gold(cost):
+        return false
+    run_deck.append(purchased_card)
+    return true
+
+
+func spend_gold(amount: int) -> bool:
+    if amount < 0 or amount > gold:
+        return false
+    gold -= amount
+    return true
 
 
 func prepare_battle_reward(reward_gold: int, reward_cards: Array[CardData]) -> bool:
@@ -74,6 +146,9 @@ func claim_battle_reward_card(index: int) -> bool:
     if reward_card == null:
         push_error("Could not create a per-run copy of the reward card.")
         return false
+    if map_run != null and not map_run.complete_active_node():
+        push_error("The battle map node could not be completed after claiming its reward.")
+        return false
     run_deck.append(reward_card)
     _clear_pending_card_reward()
     return true
@@ -81,6 +156,9 @@ func claim_battle_reward_card(index: int) -> bool:
 
 func skip_battle_card_reward() -> bool:
     if not has_pending_card_reward:
+        return false
+    if map_run != null and not map_run.complete_active_node():
+        push_error("The battle map node could not be completed after skipping its reward.")
         return false
     _clear_pending_card_reward()
     return true
