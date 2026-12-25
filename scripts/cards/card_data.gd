@@ -6,10 +6,17 @@ enum CardType {
 	OPERATOR
 }
 
+enum Rarity {
+	COMMON,
+	RARE,
+	SPECIAL
+}
+
 @export_group("Card Information")
 @export var card_id: String = ""
 @export var card_name: String = ""
 @export var card_type: CardType = CardType.NUMBER
+@export var rarity: Rarity = Rarity.COMMON
 @export_multiline var description: String = ""
 
 @export_group("Card Value")

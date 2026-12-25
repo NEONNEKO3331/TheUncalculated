@@ -7,12 +7,14 @@ const MAX_RETAINED_CARDS: int = 2
 
 var draw_pile: Array[CardData] = []
 var discard_pile: Array[CardData] = []
+var exhaust_pile: Array[CardData] = []
 var hand: Array[CardData] = []
 
 
 func initialize(deck: Array, starting_hand_size: int = DEFAULT_HAND_SIZE) -> bool:
 	draw_pile.clear()
 	discard_pile.clear()
+	exhaust_pile.clear()
 	hand.clear()
 	if deck.is_empty():
 		push_error("A combat deck must contain at least one card.")
@@ -45,6 +47,14 @@ func draw_to_hand(
 
 
 func discard_hand_indices(indices: Array[int]) -> bool:
+	return _move_hand_indices_to_pile(indices, discard_pile)
+
+
+func exhaust_hand_indices(indices: Array[int]) -> bool:
+	return _move_hand_indices_to_pile(indices, exhaust_pile)
+
+
+func _move_hand_indices_to_pile(indices: Array[int], target_pile: Array[CardData]) -> bool:
 	if not _are_valid_unique_indices(indices, hand.size()):
 		return false
 
@@ -52,7 +62,7 @@ func discard_hand_indices(indices: Array[int]) -> bool:
 	sorted_indices.sort()
 	sorted_indices.reverse()
 	for index in sorted_indices:
-		discard_pile.append(hand[index])
+		target_pile.append(hand[index])
 		hand.remove_at(index)
 	return true
 

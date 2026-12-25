@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="CardDatabase" load_steps=11 format=3]
+
+[ext_resource type="Script" path="res://scripts/cards/card_database.gd" id="1_database"]
+[ext_resource type="Script" path="res://scripts/cards/card_data.gd" id="2_card_data"]
+[ext_resource type="Resource" path="res://resources/cards/number_1.tres" id="3_number_1"]
+[ext_resource type="Resource" path="res://resources/cards/number_2.tres" id="4_number_2"]
+[ext_resource type="Resource" path="res://resources/cards/number_3.tres" id="5_number_3"]
+[ext_resource type="Resource" path="res://resources/cards/number_4.tres" id="6_number_4"]
+[ext_resource type="Resource" path="res://resources/cards/number_5.tres" id="7_number_5"]
+[ext_resource type="Resource" path="res://resources/cards/operator_add.tres" id="8_add"]
+[ext_resource type="Resource" path="res://resources/cards/operator_subtract.tres" id="9_subtract"]
+[ext_resource type="Resource" path="res://resources/cards/operator_multiply.tres" id="10_multiply"]
+
+[resource]
+script = ExtResource("1_database")
+cards = Array[ExtResource("2_card_data")]([ExtResource("3_number_1"), ExtResource("4_number_2"), ExtResource("5_number_3"), ExtResource("6_number_4"), ExtResource("7_number_5"), ExtResource("8_add"), ExtResource("9_subtract"), ExtResource("10_multiply")])

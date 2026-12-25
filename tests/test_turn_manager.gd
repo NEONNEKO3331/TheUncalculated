@@ -9,6 +9,7 @@ var failure_count: int = 0
 func _initialize() -> void:
 	_test_initial_draw_and_end_turn_retention()
 	_test_discard_reshuffle_and_hand_limit()
+	_test_exhausted_cards_do_not_recycle()
 	_test_invalid_retention_does_not_change_hand()
 
 	if failure_count == 0:
@@ -50,6 +51,18 @@ func _test_invalid_retention_does_not_change_hand() -> void:
 	_assert(not manager.end_player_turn([0, 0]), "Duplicate retained indices should be rejected.")
 	_assert(not manager.end_player_turn([0, 1, 2]), "More than two retained cards should be rejected.")
 	_assert(manager.hand == original_hand, "Invalid retention must not mutate the hand.")
+
+
+func _test_exhausted_cards_do_not_recycle() -> void:
+	var manager := TurnManagerScript.new() as TurnManagerScript
+	_assert(manager.initialize(_make_deck(5)), "An exhaust test deck should initialize.")
+	var exhausted_card := manager.hand[0]
+	_assert(manager.exhaust_hand_indices([0]), "A hand card should be exhaustible.")
+	_assert(manager.exhaust_pile == [exhausted_card], "Exhausted cards should enter the exhaust pile.")
+	_assert(manager.discard_hand_indices([0, 1, 2, 3]), "Remaining cards should be discardable.")
+	manager.draw_to_hand(5)
+	_assert(manager.hand.size() == 4, "Exhausted cards should not return when the discard pile is recycled.")
+	_assert(not manager.hand.has(exhausted_card), "The exhausted card must remain out of circulation.")
 
 
 func _make_deck(card_count: int) -> Array:
