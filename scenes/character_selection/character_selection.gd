@@ -1,7 +1,7 @@
 extends Control
 
 const MAIN_MENU_SCENE: String = "res://scenes/main_menu/main_menu.tscn"
-const PROTOTYPE_SCENE: String = "res://scenes/prototype_room/prototype_room.tscn"
+const BATTLE_SCENE: String = "res://scenes/battle/battle_scene.tscn"
 const CharacterDataScript = preload("res://scripts/characters/character_data.gd")
 const CHARACTERS: Array = [
 	preload("res://resources/characters/cthugha_girl.tres"),
@@ -211,7 +211,7 @@ func _on_confirm_pressed() -> void:
 		return
 
 	GameState.start_new_run(selected_character)
-	SceneManager.change_scene_to(PROTOTYPE_SCENE)
+	SceneManager.change_scene_to(BATTLE_SCENE)
 
 
 func _on_back_pressed() -> void:
